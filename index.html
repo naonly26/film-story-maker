@@ -124,7 +124,7 @@
   }
   .modal[hidden] { display: none; }
   .modal-box {
-    width: min(880px, 100%); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+    width: min(880px, 100%); max-height: 86vh; display: flex; flex-direction: column; overflow: visible;
     background: #11161d; border: 1px solid #28313c; border-radius: 14px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
   }
@@ -132,6 +132,7 @@
   .modal-head h3 { margin: 0; font-size: 15px; }
   .modal-head button { padding: 4px 10px; font-size: 12px; }
   .modal-search { display: flex; gap: 8px; padding: 0 16px 12px; }
+  .modal-search .combo { flex: 1; min-width: 0; }
   .modal-search input {
     flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; font: inherit;
     background: #1a212a; color: #e6edf3; border: 1px solid #28313c; outline: none;
@@ -152,6 +153,7 @@
   .poster-results[hidden] { display: none; }
   .poster-results {
     overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px;
+    border-radius: 0 0 14px 14px; min-height: 0;
     scrollbar-width: thin; scrollbar-color: #2a3542 transparent;
   }
   .poster-results::-webkit-scrollbar { width: 8px; }
@@ -243,7 +245,10 @@
       <button type="button" id="posterClose">Close</button>
     </div>
     <div class="modal-search">
-      <input type="text" id="posterQuery" placeholder="Search a film or series title…" autocomplete="off" spellcheck="false">
+      <div class="combo">
+        <input type="text" id="posterQuery" placeholder="Search a film or series title…" autocomplete="off" spellcheck="false">
+        <div id="posterSuggest" class="suggest" hidden></div>
+      </div>
       <button type="button" id="posterSearchBtn">Search</button>
     </div>
     <div class="tmdb-row">
@@ -963,6 +968,7 @@ titleList.addEventListener('click', e => {
 
 const posterModal = document.getElementById('posterModal');
 const posterQuery = document.getElementById('posterQuery');
+const posterSuggest = document.getElementById('posterSuggest');
 const posterResults = document.getElementById('posterResults');
 const tmdbToggle = document.getElementById('tmdbToggle');
 const tmdbForm = document.getElementById('tmdbForm');
@@ -973,6 +979,80 @@ const fanartForm = document.getElementById('fanartForm');
 const fanartKeyInput = document.getElementById('fanartKey');
 const fanartHint = document.getElementById('fanartHint');
 let posterSearchSeq = 0;
+let posterSugg = [], posterSuggIndex = -1, posterSuggSeq = 0, posterSuggTimer = null;
+
+function hidePosterSuggest() {
+  posterSuggest.hidden = true;
+  posterSuggIndex = -1;
+}
+
+function renderPosterSuggest(results, note) {
+  posterSuggest.textContent = '';
+  posterSugg = results || [];
+  posterSuggIndex = -1;
+  if (posterSugg.length) {
+    posterSugg.forEach((f, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.i = i;
+      const s = document.createElement('span');
+      s.textContent = f.t;
+      const y = document.createElement('em');
+      y.className = 'yr';
+      y.textContent = [f.kind, f.y].filter(Boolean).join(' · ');
+      b.append(s, y);
+      posterSuggest.append(b);
+    });
+  } else if (note) {
+    const d = document.createElement('div');
+    d.className = 'note';
+    d.textContent = note;
+    posterSuggest.append(d);
+  } else {
+    posterSuggest.hidden = true;
+    return;
+  }
+  posterSuggest.hidden = false;
+}
+
+function onPosterQueryInput() {
+  const q = posterQuery.value.trim();
+  const seq = ++posterSuggSeq;
+  clearTimeout(posterSuggTimer);
+  if (q.length < 2) {
+    posterSuggest.textContent = '';
+    posterSuggest.hidden = true;
+    return;
+  }
+  posterSuggTimer = setTimeout(async () => {
+    let res;
+    try { res = await onlineSearch(q); } catch (e) { res = { ok: false, results: [] }; }
+    if (seq !== posterSuggSeq) return;
+    if (!res || !res.results || !res.results.length) {
+      renderPosterSuggest([], res && res.ok ? 'No matches — you can still search this title' : "Can't reach the online database — check internet");
+    } else {
+      renderPosterSuggest(res.results);
+    }
+  }, 280);
+}
+
+function setActivePosterSugg(i) {
+  const btns = [...posterSuggest.querySelectorAll('button')];
+  if (!btns.length) return;
+  posterSuggIndex = (i + btns.length) % btns.length;
+  btns.forEach((b, k) => b.classList.toggle('active', k === posterSuggIndex));
+  btns[posterSuggIndex].scrollIntoView({ block: 'nearest' });
+}
+
+function pickPosterSuggest(i) {
+  const f = posterSugg[i];
+  if (!f) return;
+  posterQuery.value = f.t;
+  posterSuggSeq++;
+  clearTimeout(posterSuggTimer);
+  hidePosterSuggest();
+  runPosterSearch();
+}
 
 function getTmdbKey() {
   try { return localStorage.getItem('fsm_tmdb_key') || ''; } catch (e) { return ''; }
@@ -1016,6 +1096,9 @@ function openPosterModal() {
 function closePosterModal() {
   posterModal.hidden = true;
   posterSearchSeq++;
+  posterSuggSeq++;
+  clearTimeout(posterSuggTimer);
+  hidePosterSuggest();
 }
 
 function posterNote(text) {
@@ -1138,6 +1221,9 @@ async function runPosterSearch() {
   const key = getTmdbKey();
   const fKey = getFanartKey();
   const seq = ++posterSearchSeq;
+  posterSuggSeq++;
+  clearTimeout(posterSuggTimer);
+  hidePosterSuggest();
   if (q.length < 2) { posterNote('Type a film or series title and press Enter.'); return; }
   if (!(window.filmApp && window.filmApp.searchImages)) {
     posterNote('Online poster & still search works in the desktop app. Use the file pickers above to upload your own images.');
@@ -1179,9 +1265,22 @@ if (window.filmApp && window.filmApp.onImagesProgress) {
 document.getElementById('morePosters').addEventListener('click', openPosterModal);
 document.getElementById('posterClose').addEventListener('click', closePosterModal);
 document.getElementById('posterSearchBtn').addEventListener('click', runPosterSearch);
+posterQuery.addEventListener('input', onPosterQueryInput);
+posterQuery.addEventListener('blur', () => { posterSuggSeq++; clearTimeout(posterSuggTimer); hidePosterSuggest(); });
 posterQuery.addEventListener('keydown', e => {
+  if (!posterSuggest.hidden && posterSugg.length) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActivePosterSugg(posterSuggIndex + 1); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActivePosterSugg(posterSuggIndex - 1); return; }
+    if (e.key === 'Enter' && posterSuggIndex >= 0) { e.preventDefault(); pickPosterSuggest(posterSuggIndex); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hidePosterSuggest(); return; }
+  }
   if (e.key === 'Enter') { e.preventDefault(); runPosterSearch(); }
   else if (e.key === 'Escape') closePosterModal();
+});
+posterSuggest.addEventListener('mousedown', e => e.preventDefault());
+posterSuggest.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) pickPosterSuggest(Number(b.dataset.i));
 });
 tmdbToggle.addEventListener('click', () => {
   const show = tmdbForm.hidden;
