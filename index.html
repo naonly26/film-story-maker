@@ -158,6 +158,23 @@
   }
   .poster-results::-webkit-scrollbar { width: 8px; }
   .poster-results::-webkit-scrollbar-thumb { background: #2a3542; border-radius: 4px; }
+  .poster-view-head { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; font-size: 13px; }
+  .poster-view-head[hidden] { display: none; }
+  .poster-view-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; flex: none; }
+  #posterChosen { font-weight: 600; color: #e6edf3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .poster-title-head { margin: 0; font-size: 11px; letter-spacing: .9px; text-transform: uppercase; color: #8b97a3; }
+  .title-list { display: flex; flex-direction: column; gap: 8px; }
+  .title-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 8px 10px; border-radius: 10px; background: #1a212a; border: 1px solid #28313c;
+  }
+  .title-item:hover { border-color: #00e054; }
+  .title-item .ti-thumb { width: 38px; height: 56px; object-fit: cover; border-radius: 5px; background: #0b0e12; flex: none; }
+  .title-item .ti-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .title-item .ti-name { font-size: 14px; font-weight: 600; color: #e6edf3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title-item .ti-meta { font-style: normal; font-size: 12px; color: #8b97a3; }
+  .title-item:hover .ti-meta { color: #00e054; }
+  .title-skip { align-self: flex-start; }
   .poster-group h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .9px; text-transform: uppercase; color: #8b97a3; }
   .poster-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; }
   .poster-item {
@@ -266,6 +283,10 @@
         <button type="button" id="fanartSave">Save</button>
       </div>
       <div class="tmdb-hint" id="fanartHint" hidden>Free key from fanart.tv (account → API keys). Stored only on this PC.</div>
+    </div>
+    <div id="posterHeader" class="poster-view-head" hidden>
+      <button type="button" id="posterBack">← All titles</button>
+      <span id="posterChosen"></span>
     </div>
     <div id="posterResults" class="poster-results"></div>
   </div>
@@ -978,8 +999,11 @@ const fanartToggle = document.getElementById('fanartToggle');
 const fanartForm = document.getElementById('fanartForm');
 const fanartKeyInput = document.getElementById('fanartKey');
 const fanartHint = document.getElementById('fanartHint');
+const posterHeader = document.getElementById('posterHeader');
+const posterChosenLabel = document.getElementById('posterChosen');
 let posterSearchSeq = 0;
 let posterSugg = [], posterSuggIndex = -1, posterSuggSeq = 0, posterSuggTimer = null;
+let posterMode = 'titles', posterTitles = [], posterChosen = null;
 
 function hidePosterSuggest() {
   posterSuggest.hidden = true;
@@ -1019,20 +1043,29 @@ function onPosterQueryInput() {
   const q = posterQuery.value.trim();
   const seq = ++posterSuggSeq;
   clearTimeout(posterSuggTimer);
+  if (posterMode === 'images') {
+    posterMode = 'titles';
+    posterChosen = null;
+    posterHeader.hidden = true;
+    posterSearchSeq++;
+  }
   if (q.length < 2) {
     posterSuggest.textContent = '';
     posterSuggest.hidden = true;
+    posterNote('Type a film or series title, then pick one from the list.');
     return;
   }
   posterSuggTimer = setTimeout(async () => {
     let res;
     try { res = await onlineSearch(q); } catch (e) { res = { ok: false, results: [] }; }
     if (seq !== posterSuggSeq) return;
-    if (!res || !res.results || !res.results.length) {
-      renderPosterSuggest([], res && res.ok ? 'No matches — you can still search this title' : "Can't reach the online database — check internet");
+    const list = (res && res.results) || [];
+    if (!list.length) {
+      renderPosterSuggest([], res && res.ok ? 'No matches' : "Can't reach the online database — check internet");
     } else {
-      renderPosterSuggest(res.results);
+      renderPosterSuggest(list);
     }
+    if (posterMode === 'titles') renderTitleList(list, q, res && res.ok);
   }, 280);
 }
 
@@ -1051,7 +1084,7 @@ function pickPosterSuggest(i) {
   posterSuggSeq++;
   clearTimeout(posterSuggTimer);
   hidePosterSuggest();
-  runPosterSearch();
+  openTitle(f);
 }
 
 function getTmdbKey() {
@@ -1090,13 +1123,21 @@ function openPosterModal() {
   updateFanartUi();
   posterQuery.focus();
   posterQuery.select();
-  runPosterSearch();
+  posterMode = 'titles';
+  posterChosen = null;
+  posterTitles = [];
+  posterHeader.hidden = true;
+  posterSearchSeq++;
+  const q = posterQuery.value.trim();
+  if (q.length >= 2) showTitleList(q);
+  else posterNote('Type a film or series title, then pick one from the list.');
 }
 
 function closePosterModal() {
   posterModal.hidden = true;
   posterSearchSeq++;
   posterSuggSeq++;
+  posterMode = 'titles';
   clearTimeout(posterSuggTimer);
   hidePosterSuggest();
 }
@@ -1216,23 +1257,113 @@ function renderPosterResults(items, errs, loading) {
   posterResults.prepend(tip);
 }
 
-async function runPosterSearch() {
-  const q = posterQuery.value.trim();
-  const key = getTmdbKey();
-  const fKey = getFanartKey();
-  const seq = ++posterSearchSeq;
+function titleLabel(f) {
+  return f.t + (f.y ? ' (' + f.y + ')' : '') + (f.kind ? ' · ' + f.kind : '');
+}
+
+function renderTitleList(list, q, ok) {
+  posterTitles = list || [];
+  posterResults.textContent = '';
+  if (!posterTitles.length) {
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = ok === false ? "Can't reach the online database — check internet" : 'No film or series matches “' + q + '”.';
+    posterResults.append(n);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'title-skip';
+    b.textContent = 'Search posters & stills for “' + q + '” anyway';
+    b.addEventListener('click', () => openTitle({ t: q, y: '', kind: '', img: '' }));
+    posterResults.append(b);
+    return;
+  }
+  const head = document.createElement('h4');
+  head.className = 'poster-title-head';
+  head.textContent = 'Pick a film or series (' + posterTitles.length + ')';
+  posterResults.append(head);
+  const wrap = document.createElement('div');
+  wrap.className = 'title-list';
+  posterTitles.forEach(f => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'title-item';
+    if (f.img) {
+      const im = document.createElement('img');
+      im.className = 'ti-thumb';
+      im.alt = '';
+      im.loading = 'lazy';
+      im.src = f.img;
+      im.addEventListener('error', () => im.remove());
+      b.append(im);
+    }
+    const main = document.createElement('span');
+    main.className = 'ti-main';
+    const nm = document.createElement('span');
+    nm.className = 'ti-name';
+    nm.textContent = f.t;
+    const meta = document.createElement('em');
+    meta.className = 'ti-meta';
+    meta.textContent = [f.kind, f.y].filter(Boolean).join(' · ') || 'Film / series';
+    main.append(nm, meta);
+    b.append(main);
+    b.addEventListener('click', () => openTitle(f));
+    wrap.append(b);
+  });
+  posterResults.append(wrap);
+}
+
+async function showTitleList(q) {
+  q = String(q || '').trim();
+  posterMode = 'titles';
+  posterChosen = null;
+  posterHeader.hidden = true;
+  posterSearchSeq++;
+  if (q.length < 2) { posterNote('Type a film or series title, then pick one from the list.'); return; }
+  const seq = ++posterSuggSeq;
+  clearTimeout(posterSuggTimer);
+  hidePosterSuggest();
+  posterNote('Searching titles for “' + q + '”…');
+  let res;
+  try { res = await onlineSearch(q); } catch (e) { res = { ok: false, results: [] }; }
+  if (seq !== posterSuggSeq || posterMode !== 'titles') return;
+  renderTitleList((res && res.results) || [], q, res && res.ok);
+}
+
+function openTitle(f) {
+  posterMode = 'images';
+  posterChosen = f;
   posterSuggSeq++;
   clearTimeout(posterSuggTimer);
   hidePosterSuggest();
-  if (q.length < 2) { posterNote('Type a film or series title and press Enter.'); return; }
+  posterChosenLabel.textContent = titleLabel(f);
+  posterHeader.hidden = false;
+  runImageSearch(f);
+}
+
+function backToTitles() {
+  posterSearchSeq++;
+  posterMode = 'titles';
+  posterChosen = null;
+  posterHeader.hidden = true;
+  showTitleList(posterQuery.value);
+}
+
+function refreshAfterKeyChange() {
+  if (posterMode === 'images' && posterChosen) runImageSearch(posterChosen);
+}
+
+async function runImageSearch(f) {
+  const key = getTmdbKey();
+  const fKey = getFanartKey();
+  const seq = ++posterSearchSeq;
   if (!(window.filmApp && window.filmApp.searchImages)) {
     posterNote('Online poster & still search works in the desktop app. Use the file pickers above to upload your own images.');
     return;
   }
   posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
   let res = null;
-  try { res = await window.filmApp.searchImages(q, key, fKey, seq); } catch (e) {}
-  if (seq !== posterSearchSeq) return;
+  try { res = await window.filmApp.searchImages(f.t, key, fKey, seq); } catch (e) {}
+  if (seq !== posterSearchSeq || posterMode !== 'images') return;
 
   const errs = (res && res.errors) || [];
   const tmdbErr = errs.find(e => e.source === 'TMDB');
@@ -1248,7 +1379,7 @@ async function runPosterSearch() {
       ? 'TMDB rejected the API key — click the TMDB link above to fix or remove it.'
       : badFanart
         ? 'Fanart.tv rejected the API key — click the Fanart.tv link above to fix or remove it.'
-        : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found — try another spelling or a shorter title.');
+        : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found for “' + f.t + '” — try another title or a shorter name.');
     posterResults.append(n);
     return;
   }
@@ -1257,14 +1388,15 @@ async function runPosterSearch() {
 
 if (window.filmApp && window.filmApp.onImagesProgress) {
   window.filmApp.onImagesProgress(p => {
-    if (!p || p.reqId !== posterSearchSeq || posterModal.hidden) return;
+    if (!p || p.reqId !== posterSearchSeq || posterModal.hidden || posterMode !== 'images') return;
     if (p.items && p.items.length) renderPosterResults(p.items, p.errors || [], true);
   });
 }
 
 document.getElementById('morePosters').addEventListener('click', openPosterModal);
 document.getElementById('posterClose').addEventListener('click', closePosterModal);
-document.getElementById('posterSearchBtn').addEventListener('click', runPosterSearch);
+document.getElementById('posterBack').addEventListener('click', backToTitles);
+document.getElementById('posterSearchBtn').addEventListener('click', () => showTitleList(posterQuery.value));
 posterQuery.addEventListener('input', onPosterQueryInput);
 posterQuery.addEventListener('blur', () => { posterSuggSeq++; clearTimeout(posterSuggTimer); hidePosterSuggest(); });
 posterQuery.addEventListener('keydown', e => {
@@ -1274,7 +1406,7 @@ posterQuery.addEventListener('keydown', e => {
     if (e.key === 'Enter' && posterSuggIndex >= 0) { e.preventDefault(); pickPosterSuggest(posterSuggIndex); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hidePosterSuggest(); return; }
   }
-  if (e.key === 'Enter') { e.preventDefault(); runPosterSearch(); }
+  if (e.key === 'Enter') { e.preventDefault(); showTitleList(posterQuery.value); }
   else if (e.key === 'Escape') closePosterModal();
 });
 posterSuggest.addEventListener('mousedown', e => e.preventDefault());
@@ -1296,7 +1428,7 @@ document.getElementById('tmdbSave').addEventListener('click', () => {
   tmdbForm.hidden = true;
   tmdbHint.hidden = true;
   updateTmdbUi();
-  runPosterSearch();
+  refreshAfterKeyChange();
 });
 fanartToggle.addEventListener('click', () => {
   const show = fanartForm.hidden;
@@ -1312,7 +1444,7 @@ document.getElementById('fanartSave').addEventListener('click', () => {
   fanartForm.hidden = true;
   fanartHint.hidden = true;
   updateFanartUi();
-  runPosterSearch();
+  refreshAfterKeyChange();
 });
 posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) closePosterModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterModal.hidden) closePosterModal(); });

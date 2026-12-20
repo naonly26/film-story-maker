@@ -215,10 +215,22 @@ async function imdbRaw(q) {
 
 const searchCache = new Map();
 
+const NUM_WORDS = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
+
 async function searchTitles(q) {
   const key = q.toLowerCase();
   if (searchCache.has(key)) return searchCache.get(key);
-  const results = (await imdbRaw(q)).slice(0, 8);
+  let results = await imdbRaw(q);
+  if (!results.length) {
+    // IMDb suggestions are literal, so "big hero six" finds nothing; retry with digits ("big hero 6").
+    const digits = q.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi, w => NUM_WORDS[w.toLowerCase()]);
+    if (digits !== q) results = await imdbRaw(digits);
+  }
+  if (!results.length) {
+    const words = q.split(/\s+/);
+    if (words.length > 2) results = await imdbRaw(words.slice(0, 2).join(' '));
+  }
+  results = results.slice(0, 8);
   searchCache.set(key, results);
   if (searchCache.size > 300) searchCache.delete(searchCache.keys().next().value);
   return results;
