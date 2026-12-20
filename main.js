@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 
 const smokePath = process.env.FSM_SMOKE || '';
 
@@ -147,6 +147,47 @@ function fetchBuffer(url, timeoutMs = 9000, maxBytes = 12 * 1024 * 1024, depth =
   });
 }
 
+function sniffImageType(b) {
+  if (b && b.length > 12) {
+    if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+    if (b[0] === 0x47 && b[1] === 0x49) return 'image/gif';
+    if (b[0] === 0x52 && b[1] === 0x49) return 'image/webp';
+  }
+  return 'image/jpeg';
+}
+
+// Node's TLS handshake stalls on assets.fanart.tv (dropped after ~45s, socket timeout never fires); system curl fetches it fine.
+function curlBuffer(url, timeoutMs = 12000, maxBytes = 12 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const args = ['-fsSL', '--connect-timeout', '6', '--max-time', String(Math.max(1, Math.ceil(timeoutMs / 1000))), '-A', UA, '-H', 'Accept: image/*,*/*', '--', url];
+    const child = spawn('curl.exe', args, { windowsHide: true });
+    const chunks = [];
+    let total = 0, done = false;
+    const fail = msg => {
+      if (done) return;
+      done = true;
+      child.kill();
+      reject(new Error(msg));
+    };
+    child.stdout.on('data', c => {
+      total += c.length;
+      if (total > maxBytes) { fail('Image too large'); return; }
+      chunks.push(c);
+    });
+    child.stderr.on('data', () => {});
+    child.on('error', e => fail(e.message));
+    child.on('close', code => {
+      if (done) return;
+      if (code !== 0) {
+        fail(code === 28 ? 'timeout' : code === 22 ? 'HTTP error' : code === 63 ? 'Image too large' : 'curl exit ' + code);
+        return;
+      }
+      done = true;
+      resolve({ buf: Buffer.concat(chunks), type: sniffImageType(chunks[0]) });
+    });
+  });
+}
+
 function toDataUrl(img) {
   let mime = String(img.type || 'image/jpeg').split(';')[0].trim().toLowerCase();
   if (!mime.startsWith('image/')) mime = 'image/jpeg';
@@ -197,7 +238,7 @@ ipcMain.handle('fetch-image', async (event, url) => {
   try {
     const u = new URL(String(url));
     if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Only http(s) URLs');
-    const img = await fetchBuffer(u.toString());
+    const img = await curlBuffer(u.toString(), 15000).catch(() => fetchBuffer(u.toString()));
     return { ok: true, data: toDataUrl(img) };
   } catch (err) {
     return { ok: false, error: err.message };
@@ -345,7 +386,7 @@ async function shotCafeImages(q) {
   let m;
   while ((m = re.exec(html)) && urls.length < 40) urls.push('https://shot.cafe' + m[1]);
   const label = hit.title + (hit.year ? ' (' + hit.year + ')' : '');
-  return spread(urls, 14).map(url => ({ url, label: label + ' · Shot.Cafe', kind: 'still' }));
+  return spread(urls, 10).map(url => ({ url, label: label + ' · Shot.Cafe', kind: 'still' }));
 }
 
 const fgCache = new Map();
@@ -367,7 +408,7 @@ async function filmGrabImages(q) {
       if (!urls.includes(m[0])) urls.push(m[0]);
     }
     const label = unescapeHtml(hit.title.rendered || q);
-    return spread(urls, 14).map(url => ({ url, label: label + ' · FilmGrab', kind: 'still' }));
+    return spread(urls, 12).map(url => ({ url, label: label + ' · FilmGrab', kind: 'still' }));
   });
   if (items.length) {
     fgCache.set(ck, items);
@@ -392,7 +433,7 @@ async function movieScreencapsImages(q) {
       if (!urls.includes(m[1])) urls.push(m[1]);
     }
     const label = unescapeHtml(hit.title || q);
-    return spread(urls, 10).map(url => ({ url: url + '?ssl=1', label: label + ' · Movie Screencaps', kind: 'still' }));
+    return spread(urls, 8).map(url => ({ url: url + '?ssl=1', label: label + ' · Movie Screencaps', kind: 'still' }));
   });
 }
 
@@ -415,13 +456,13 @@ async function fanartImages(q, key) {
       n++;
     }
   };
-  add(isTv ? data.showbackground : data.moviebackground, 'still', 'backdrop', 6);
+  add(isTv ? data.showbackground : data.moviebackground, 'still', 'backdrop', 4);
   add(isTv ? data.tvthumb : data.moviethumb, 'still', 'thumb', 2);
-  add(isTv ? data.tvposter : data.movieposter, 'poster', 'poster', 5);
+  add(isTv ? data.tvposter : data.movieposter, 'poster', 'poster', 4);
   return items;
 }
 
-ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey) => {
+ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey, reqId) => {
   q = String(q || '').trim();
   if (q.length < 2) return { ok: false, items: [], errors: [], error: 'Type a title to search' };
   const key = String(tmdbKey || '').trim();
@@ -438,28 +479,60 @@ ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey) => {
   if (key) jobs.push(['TMDB', () => tmdbImages(q, key)]);
   if (fKey) jobs.push(['Fanart.tv', () => fanartImages(q, fKey)]);
   const errors = [];
-  const lists = await Promise.all(jobs.map(async ([source, fn]) => {
-    try {
-      const list = await fn();
-      return list.slice(0, 20).map(it => ({ source, ...it }));
-    } catch (err) {
+  const queue = [];
+  const got = [];
+  const wc = event.sender;
+  let seq = 0, pending = jobs.length, active = 0, finished = false, resolveAll, emitTimer = null;
+  const allDone = new Promise(r => { resolveAll = r; });
+  const sendItems = () => got.filter(t => t.data).sort((a, b) => a.seq - b.seq)
+    .map(t => ({ source: t.source, kind: t.kind, label: t.label, data: t.data }));
+  const emitLater = () => {
+    if (emitTimer || finished || wc.isDestroyed()) return;
+    emitTimer = setTimeout(() => {
+      emitTimer = null;
+      if (finished || wc.isDestroyed()) return;
+      try { wc.send('images-progress', { reqId, items: sendItems(), errors: errors.slice() }); } catch (e) {}
+    }, 400);
+  };
+  // Images start downloading as soon as their source's list arrives, so slow lookups overlap with downloads.
+  const pump = () => {
+    if (finished) return;
+    while (active < 10 && queue.length) {
+      const task = queue.shift();
+      active++;
+      curlBuffer(task.url, 12000).then(img => {
+        task.data = toDataUrl(img);
+      }).catch(() => {
+        task.data = null;
+      }).then(() => {
+        got.push(task);
+        active--;
+        pump();
+        emitLater();
+      });
+    }
+    if (pending === 0 && active === 0 && queue.length === 0) {
+      finished = true;
+      if (emitTimer) { clearTimeout(emitTimer); emitTimer = null; }
+      resolveAll();
+    }
+  };
+  for (const [source, fn] of jobs) {
+    Promise.resolve().then(fn).then(list => {
+      for (const it of (list || []).slice(0, 20)) queue.push({ seq: seq++, source, kind: it.kind, label: it.label, url: it.url });
+      pending--;
+      pump();
+    }).catch(err => {
       errors.push({ source, message: err.message });
-      return [];
-    }
-  }));
-  const tasks = lists.flat();
-  const dl = new Array(tasks.length);
-  const running = mapLimit(tasks, 10, async (it, i) => {
-    try {
-      const img = await fetchBuffer(it.url, 12000);
-      dl[i] = { source: it.source, kind: it.kind, label: it.label, data: toDataUrl(img) };
-    } catch (e) {
-      dl[i] = null;
-    }
-  });
-  // Slow hosts (fanart.tv assets can take ~10s each) shouldn't keep the picker spinning; return what arrived.
-  await Promise.race([running, sleep(40000)]);
-  const items = dl.filter(Boolean);
+      pending--;
+      pump();
+    });
+  }
+  // Overall cap so the picker never spins forever on a slow host; whatever has arrived is returned.
+  await Promise.race([allDone, sleep(45000)]);
+  finished = true;
+  if (emitTimer) { clearTimeout(emitTimer); emitTimer = null; }
+  const items = sendItems();
   return { ok: items.length > 0, items, errors };
 });
 

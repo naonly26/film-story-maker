@@ -1109,6 +1109,30 @@ async function applyPickedImage(it, target) {
   }
 }
 
+function renderPosterResults(items, errs, loading) {
+  const tmdbErr = errs.find(e => e.source === 'TMDB');
+  const badKey = tmdbErr && /401/.test(tmdbErr.message);
+  const fanartErr = errs.find(e => e.source === 'Fanart.tv');
+  const badFanart = fanartErr && /401/.test(fanartErr.message);
+  posterResults.textContent = '';
+  if (badKey || badFanart) {
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = badKey
+      ? 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.'
+      : 'Fanart.tv rejected the API key (HTTP 401) — click the Fanart.tv link above to fix or remove it.';
+    posterResults.append(n);
+  }
+  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', items.filter(i => i.kind === 'still'));
+  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', items.filter(i => i.kind !== 'still'));
+  const tip = document.createElement('div');
+  tip.className = 'poster-note';
+  tip.textContent = loading
+    ? 'Click an image, then choose Poster or Still 1–3. Still loading the slower sources…'
+    : 'Click an image, then choose Poster or Still 1–3.';
+  posterResults.prepend(tip);
+}
+
 async function runPosterSearch() {
   const q = posterQuery.value.trim();
   const key = getTmdbKey();
@@ -1121,7 +1145,7 @@ async function runPosterSearch() {
   }
   posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
   let res = null;
-  try { res = await window.filmApp.searchImages(q, key, fKey); } catch (e) {}
+  try { res = await window.filmApp.searchImages(q, key, fKey, seq); } catch (e) {}
   if (seq !== posterSearchSeq) return;
 
   const errs = (res && res.errors) || [];
@@ -1142,22 +1166,14 @@ async function runPosterSearch() {
     posterResults.append(n);
     return;
   }
+  renderPosterResults(res.items, errs, false);
+}
 
-  posterResults.textContent = '';
-  if (badKey || badFanart) {
-    const n = document.createElement('div');
-    n.className = 'poster-note';
-    n.textContent = badKey
-      ? 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.'
-      : 'Fanart.tv rejected the API key (HTTP 401) — click the Fanart.tv link above to fix or remove it.';
-    posterResults.append(n);
-  }
-  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', res.items.filter(i => i.kind === 'still'));
-  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', res.items.filter(i => i.kind !== 'still'));
-  const tip = document.createElement('div');
-  tip.className = 'poster-note';
-  tip.textContent = 'Click an image, then choose Poster or Still 1–3.';
-  posterResults.prepend(tip);
+if (window.filmApp && window.filmApp.onImagesProgress) {
+  window.filmApp.onImagesProgress(p => {
+    if (!p || p.reqId !== posterSearchSeq || posterModal.hidden) return;
+    if (p.items && p.items.length) renderPosterResults(p.items, p.errors || [], true);
+  });
 }
 
 document.getElementById('morePosters').addEventListener('click', openPosterModal);
