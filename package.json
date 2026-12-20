@@ -1,0 +1,8 @@
+{
+  "name": "film-story-maker",
+  "productName": "Film Story Maker",
+  "version": "1.0.0",
+  "description": "Make Instagram Story grids, carousels and posts from film stills and a Letterboxd-style poster card.",
+  "main": "main.js",
+  "private": true
+}

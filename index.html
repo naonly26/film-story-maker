@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film Story Maker</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; background: #0d1117; color: #e6edf3;
+    font: 14px/1.45 system-ui, "Segoe UI", Arial, sans-serif;
+    overflow: hidden;
+  }
+  aside {
+    width: 300px; flex: none; height: 100%; overflow-y: auto;
+    padding: 18px 16px; background: #11161d; border-right: 1px solid #1f2730;
+    display: flex; flex-direction: column; gap: 16px;
+    scrollbar-width: thin; scrollbar-color: #2a3542 transparent;
+  }
+  aside::-webkit-scrollbar { width: 10px; }
+  aside::-webkit-scrollbar-track { background: transparent; }
+  aside::-webkit-scrollbar-thumb { background: #2a3542; border-radius: 6px; border: 2px solid #11161d; }
+  aside::-webkit-scrollbar-thumb:hover { background: #3a4856; }
+  h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  h1 span { color: #00e054; }
+  .hint { margin: -8px 0 0; font-size: 12px; color: #8b97a3; }
+  section { display: flex; flex-direction: column; gap: 8px; }
+  h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .9px;
+    color: #8b97a3; margin: 0; font-weight: 600;
+  }
+  .fmts { display: flex; flex-direction: column; gap: 6px; }
+  .fmt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    text-align: left; padding: 8px 11px; border-radius: 8px; background: #1a212a;
+    border: 1px solid #28313c; font: inherit; font-weight: 600; font-size: 13px; color: #c6cfd8;
+  }
+  .fmt small { font-weight: 400; font-size: 11px; color: #8b97a3; white-space: nowrap; }
+  .fmt:hover { border-color: #46525f; }
+  .fmt.active { border-color: #00e054; background: #12261a; color: #fff; }
+  .fmt.active small { color: #00e054; }
+  .fmt-group { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: #8b97a3; font-weight: 600; margin: 4px 0 0; }
+  .fmt-group:first-child { margin-top: 0; }
+  .file {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 11px; border-radius: 9px; cursor: pointer;
+    background: #1a212a; border: 1px solid #28313c; font-weight: 600; color: #e6edf3;
+  }
+  .file:hover { border-color: #00e054; }
+  .file input { display: none; }
+  .file em {
+    font-style: normal; font-weight: 400; font-size: 11px; color: #8b97a3;
+    max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .file.has em { color: #00e054; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8b97a3; }
+  .field input[type=text], .field input[type=number], select {
+    width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit;
+    background: #1a212a; color: #e6edf3; border: 1px solid #28313c; outline: none;
+  }
+  .field input:focus, select:focus { border-color: #00e054; }
+  .combo { position: relative; }
+  .suggest {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+    background: #1a212a; border: 1px solid #33404e; border-radius: 8px;
+    max-height: 230px; overflow-y: auto; box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+  }
+  .suggest.up { top: auto; bottom: calc(100% + 4px); }
+  .suggest button {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 7px 10px; border: none; border-radius: 0; background: none;
+    font: inherit; font-size: 13px; font-weight: 500; text-align: left; color: #e6edf3;
+  }
+  .suggest button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .suggest button .yr { font-style: normal; flex: none; font-size: 12px; color: #8b97a3; }
+  .suggest button:hover, .suggest button.active { background: #27313d; }
+  .suggest button:hover .yr, .suggest button.active .yr { color: #00e054; }
+  .suggest .note { padding: 8px 10px; font-size: 12px; color: #8b97a3; }
+  .row { display: flex; gap: 10px; }
+  .row .field { flex: 1; }
+  .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #c6cfd8; cursor: pointer; }
+  .check input { accent-color: #00e054; width: 15px; height: 15px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 9px; padding: 10px 12px;
+    border: 1px solid #28313c; background: #1a212a; color: #e6edf3; font-weight: 600;
+  }
+  button:hover { border-color: #46525f; }
+  button.primary { background: #00e054; border-color: #00e054; color: #06210f; font-size: 15px; }
+  button.primary:hover { background: #2bf070; }
+  button.ghost { background: none; border: none; color: #8b97a3; font-weight: 400; padding: 2px 0; text-align: left; }
+  button.ghost:hover { color: #ff7b72; }
+  .export-row { display: flex; gap: 8px; }
+  .export-row select { width: 78px; }
+  .export-row button { flex: 1; }
+  main {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; padding: 12px 16px 14px; min-width: 0;
+  }
+  #slideBar { display: flex; gap: 6px; }
+  #slideBar[hidden] { display: none; }
+  .slide {
+    padding: 5px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #1a212a; border: 1px solid #28313c; color: #c6cfd8;
+  }
+  .slide.active { border-color: #00e054; color: #00e054; background: #12261a; }
+  #view {
+    max-width: 100%; max-height: 100%; display: block;
+    border-radius: 16px; box-shadow: 0 12px 48px rgba(0, 0, 0, .55);
+    background: #0b0e12; touch-action: none;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px);
+    background: #12261a; border: 1px solid #00e054; color: #d6ffe4; padding: 10px 16px;
+    border-radius: 10px; font-weight: 600; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 99; max-width: 70vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: #2a1416; border-color: #ff7b72; color: #ffd7d3; }
+  button.mini { padding: 7px 10px; font-size: 12px; text-align: center; color: #c6cfd8; }
+  button.mini:hover { border-color: #00e054; color: #fff; }
+  .modal {
+    position: fixed; inset: 0; z-index: 60; padding: 24px;
+    background: rgba(5, 8, 12, .72); display: flex; align-items: center; justify-content: center;
+  }
+  .modal[hidden] { display: none; }
+  .modal-box {
+    width: min(880px, 100%); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+    background: #11161d; border: 1px solid #28313c; border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+  .modal-head h3 { margin: 0; font-size: 15px; }
+  .modal-head button { padding: 4px 10px; font-size: 12px; }
+  .modal-search { display: flex; gap: 8px; padding: 0 16px 12px; }
+  .modal-search input {
+    flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; font: inherit;
+    background: #1a212a; color: #e6edf3; border: 1px solid #28313c; outline: none;
+  }
+  .modal-search input:focus { border-color: #00e054; }
+  .tmdb-row { padding: 0 16px 10px; }
+  .linkish, .poster-head button { background: none; border: none; padding: 0; font-size: 12px; font-weight: 400; color: #8b97a3; text-decoration: underline dotted; }
+  .linkish:hover, .poster-head button:hover { color: #00e054; }
+  .tmdb-form { display: flex; gap: 6px; margin-top: 7px; }
+  .tmdb-form[hidden], .tmdb-hint[hidden] { display: none; }
+  .tmdb-form input {
+    flex: 1; min-width: 0; padding: 6px 9px; font-size: 12px; border-radius: 8px; font-family: inherit;
+    background: #1a212a; color: #e6edf3; border: 1px solid #28313c; outline: none;
+  }
+  .tmdb-form input:focus { border-color: #00e054; }
+  .tmdb-form button { padding: 5px 12px; font-size: 12px; border-radius: 8px; }
+  .tmdb-hint { margin-top: 6px; font-size: 11px; color: #8b97a3; }
+  .poster-results[hidden] { display: none; }
+  .poster-results {
+    overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px;
+    scrollbar-width: thin; scrollbar-color: #2a3542 transparent;
+  }
+  .poster-results::-webkit-scrollbar { width: 8px; }
+  .poster-results::-webkit-scrollbar-thumb { background: #2a3542; border-radius: 4px; }
+  .poster-group h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .9px; text-transform: uppercase; color: #8b97a3; }
+  .poster-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; }
+  .poster-item {
+    display: flex; flex-direction: column; gap: 6px; padding: 6px;
+    background: #1a212a; border: 1px solid #28313c; border-radius: 10px;
+  }
+  .poster-item.open { border-color: #00e054; }
+  .pi-thumb { background: none; border: none; padding: 0; border-radius: 6px; overflow: hidden; display: block; cursor: pointer; }
+  .pi-thumb img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: #0b0e12; display: block; border-radius: 6px; }
+  .poster-item.is-still .pi-thumb img { aspect-ratio: 16 / 9; }
+  .poster-item span.pi-label {
+    font-size: 11px; font-weight: 400; color: #c6cfd8; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .poster-item span.pi-label em { font-style: normal; color: #00e054; }
+  .pi-actions { display: none; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .poster-item.open .pi-actions { display: grid; }
+  .pi-actions button {
+    padding: 5px 2px; font-size: 10px; font-weight: 600; border-radius: 6px; text-align: center;
+    background: #11161d; border: 1px solid #2c3743; color: #c6cfd8;
+  }
+  .pi-actions button:hover { border-color: #00e054; color: #fff; }
+  .poster-note { font-size: 13px; color: #8b97a3; padding: 8px 2px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Film <span>Story Maker</span></h1>
+  <p class="hint">Pick a layout, drop stills on the preview, drag to move, scroll to zoom. Poster card: drag to move, scroll to resize.</p>
+
+  <section>
+    <h2>Layout</h2>
+    <div id="fmtList" class="fmts"></div>
+  </section>
+
+  <section>
+    <h2>Stills</h2>
+    <label class="file"><span>Still 1 · top</span><input type="file" accept="image/*" data-slot="0"><em>empty</em></label>
+    <label class="file"><span>Still 2 · middle</span><input type="file" accept="image/*" data-slot="1"><em>empty</em></label>
+    <label class="file"><span>Still 3 · bottom</span><input type="file" accept="image/*" data-slot="2"><em>empty</em></label>
+  </section>
+
+  <section>
+    <h2>Poster card (optional)</h2>
+    <label class="file"><span>Poster image</span><input type="file" id="posterFile" accept="image/*"><em>empty</em></label>
+    <button class="mini" id="morePosters" type="button">Find posters &amp; stills online…</button>
+    <div class="field">Film title
+      <div class="combo">
+        <input type="text" id="title" placeholder="Type a film title…" maxlength="60" autocomplete="off" spellcheck="false">
+        <div id="titleList" class="suggest" hidden></div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="field">Rating (0–5)
+        <input type="number" id="rating" min="0" max="5" step="0.5" value="4.5">
+      </label>
+      <label class="check" style="align-self:flex-end;padding-bottom:9px">
+        <input type="checkbox" id="cardStyle" checked> Card style
+      </label>
+    </div>
+    <button class="ghost" id="removePoster" type="button">Remove poster</button>
+  </section>
+
+  <section>
+    <h2>Export</h2>
+    <div class="export-row">
+      <select id="format">
+        <option value="jpg">JPG</option>
+        <option value="png">PNG</option>
+      </select>
+      <button class="primary" id="download" type="button">Download</button>
+    </div>
+    <button class="ghost" id="clearAll" type="button">Clear all</button>
+  </section>
+</aside>
+
+<main>
+  <div id="slideBar" hidden></div>
+  <canvas id="view" width="1080" height="1920"></canvas>
+</main>
+<div id="posterModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Find posters &amp; stills</h3>
+      <button type="button" id="posterClose">Close</button>
+    </div>
+    <div class="modal-search">
+      <input type="text" id="posterQuery" placeholder="Search a film or series title…" autocomplete="off" spellcheck="false">
+      <button type="button" id="posterSearchBtn">Search</button>
+    </div>
+    <div class="tmdb-row">
+      <button type="button" class="linkish" id="tmdbToggle">Add a free TMDB API key for lots more posters &amp; film stills</button>
+      <div class="tmdb-form" id="tmdbForm" hidden>
+        <input type="text" id="tmdbKey" placeholder="Paste your TMDB API key (v3 auth)…" autocomplete="off" spellcheck="false">
+        <button type="button" id="tmdbSave">Save</button>
+      </div>
+      <div class="tmdb-hint" id="tmdbHint" hidden>Free key: themoviedb.org → Settings → API → API Key (v3 auth). Stored only on this PC.</div>
+    </div>
+    <div id="posterResults" class="poster-results"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const FORMATS = {
+  story3: {
+    label: 'Story · 3 grid', sub: '1080×1920', out: 'story-3grid', w: 1080, h: 1920,
+    posterDef: { cx: 190, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 640 },
+      { still: 1, x: 0, y: 640, w: 1080, h: 640 },
+      { still: 2, x: 0, y: 1280, w: 1080, h: 640 }] }]
+  },
+  story2: {
+    label: 'Story · 2 rows', sub: '1080×1920', out: 'story-2rows', w: 1080, h: 1920,
+    posterDef: { cx: 190, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 960 },
+      { still: 1, x: 0, y: 960, w: 1080, h: 960 }] }]
+  },
+  story3col: {
+    label: 'Story · 3 columns', sub: '1080×1920', out: 'story-3cols', w: 1080, h: 1920,
+    posterDef: { cx: 190, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 360, h: 1920 },
+      { still: 1, x: 360, y: 0, w: 360, h: 1920 },
+      { still: 2, x: 720, y: 0, w: 360, h: 1920 }] }]
+  },
+  mosaic: {
+    label: 'Story · mosaic', sub: '1 big + 2 small', out: 'story-mosaic', w: 1080, h: 1920,
+    posterDef: { cx: 190, cy: 690, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 960 },
+      { still: 1, x: 0, y: 960, w: 540, h: 960 },
+      { still: 2, x: 540, y: 960, w: 540, h: 960 }] }]
+  },
+  post3grid: {
+    label: 'Post 4:5 · 3 grid', sub: '1080×1350', out: 'post-4x5-3grid', w: 1080, h: 1350,
+    posterDef: { cx: 190, cy: 675, w: 280 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 450 },
+      { still: 1, x: 0, y: 450, w: 1080, h: 450 },
+      { still: 2, x: 0, y: 900, w: 1080, h: 450 }] }]
+  },
+  square: {
+    label: 'Post 1:1', sub: '1080×1080', out: 'post-1x1', w: 1080, h: 1080,
+    posterDef: { cx: 190, cy: 540, w: 280 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 1080 }] }]
+  },
+  carousel: {
+    label: 'Carousel 4:5', sub: 'cover + 3 stills', out: 'carousel', w: 1080, h: 1350,
+    posterDef: { cx: 540, cy: 690, w: 330 },
+    slides: [
+      { name: 'Cover', poster: true, slots: [{ still: 0, x: 0, y: 0, w: 1080, h: 1350 }] },
+      { name: 'Still 1', poster: false, slots: [{ still: 0, x: 0, y: 0, w: 1080, h: 1350 }] },
+      { name: 'Still 2', poster: false, slots: [{ still: 1, x: 0, y: 0, w: 1080, h: 1350 }] },
+      { name: 'Still 3', poster: false, slots: [{ still: 2, x: 0, y: 0, w: 1080, h: 1350 }] }
+    ]
+  },
+  square3: {
+    group: 'More Canva sizes',
+    label: 'Post 1:1 · 3 grid', sub: '1080×1080', out: 'post-1x1-3grid', w: 1080, h: 1080,
+    posterDef: { cx: 185, cy: 540, w: 260 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 360 },
+      { still: 1, x: 0, y: 360, w: 1080, h: 360 },
+      { still: 2, x: 0, y: 720, w: 1080, h: 360 }] }]
+  },
+  landscape: {
+    group: 'More Canva sizes',
+    label: 'Landscape 16:9', sub: 'YouTube · X post', out: 'landscape-16x9', w: 1920, h: 1080,
+    posterDef: { cx: 190, cy: 540, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 1080 },
+      { still: 1, x: 1080, y: 0, w: 840, h: 540 },
+      { still: 2, x: 1080, y: 540, w: 840, h: 540 }] }]
+  },
+  xheader: {
+    group: 'More Canva sizes',
+    label: 'X header · banner', sub: '1500×500', out: 'x-header', w: 1500, h: 500,
+    posterDef: { cx: 125, cy: 250, w: 190 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 500, h: 500 },
+      { still: 1, x: 500, y: 0, w: 500, h: 500 },
+      { still: 2, x: 1000, y: 0, w: 500, h: 500 }] }]
+  },
+  banner: {
+    group: 'More Canva sizes',
+    label: 'Banner 1200×630', sub: 'Facebook · link', out: 'banner-1200x630', w: 1200, h: 630,
+    posterDef: { cx: 120, cy: 315, w: 200 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 400, h: 630 },
+      { still: 1, x: 400, y: 0, w: 400, h: 630 },
+      { still: 2, x: 800, y: 0, w: 400, h: 630 }] }]
+  },
+  poster23: {
+    group: 'More Canva sizes',
+    label: 'Poster 2:3', sub: 'Pinterest · 1080×1620', out: 'poster-2x3', w: 1080, h: 1620,
+    posterDef: { cx: 190, cy: 810, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1080, h: 540 },
+      { still: 1, x: 0, y: 540, w: 1080, h: 540 },
+      { still: 2, x: 0, y: 1080, w: 1080, h: 540 }] }]
+  },
+  a4: {
+    group: 'More Canva sizes',
+    label: 'Poster A4', sub: 'print · 1240×1754', out: 'poster-a4', w: 1240, h: 1754,
+    posterDef: { cx: 215, cy: 877, w: 320 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 0, w: 1240, h: 585 },
+      { still: 1, x: 0, y: 585, w: 1240, h: 585 },
+      { still: 2, x: 0, y: 1170, w: 1240, h: 584 }] }]
+  }
+};
+
+const CARD_BASE_W = 300, CARD_BASE_H = 536, CARD_PAD = 10, CARD_PW = 280, CARD_PH = 420;
+const CARD_TITLE_Y = 457, CARD_STARS_Y = 482, CARD_FOOT_Y = 514;
+
+let fmtKey = 'story3', slideIdx = 0;
+const view = document.getElementById('view');
+const ctx = view.getContext('2d');
+const els = {
+  title: document.getElementById('title'),
+  rating: document.getElementById('rating'),
+  cardStyle: document.getElementById('cardStyle'),
+  format: document.getElementById('format'),
+  posterFile: document.getElementById('posterFile'),
+  slideBar: document.getElementById('slideBar'),
+  download: document.getElementById('download'),
+  toast: document.getElementById('toast'),
+};
+const titleList = document.getElementById('titleList');
+
+const stills = [null, null, null];
+const poster = { img: null, cx: 190, cy: 960, w: 300 };
+
+function curFormat() { return FORMATS[fmtKey]; }
+function curSlide() { return curFormat().slides[slideIdx]; }
+
+function readAsImage(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = fr.result;
+    };
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
+  });
+}
+
+function setFileLabel(input, text, has) {
+  const em = input.closest('.file').querySelector('em');
+  em.textContent = text;
+  input.closest('.file').classList.toggle('has', !!has);
+}
+
+function slotForStill(k) {
+  for (const sl of curSlide().slots) if (sl.still === k) return sl;
+  for (const sd of curFormat().slides) for (const sl of sd.slots) if (sl.still === k) return sl;
+  return null;
+}
+
+function placeStill(k) {
+  const s = stills[k], sl = slotForStill(k);
+  if (!s || !sl) return;
+  s.cx = sl.x + sl.w / 2;
+  s.cy = sl.y + sl.h / 2;
+  s.zoom = 1;
+}
+
+async function loadStill(index, file, input) {
+  const img = await readAsImage(file);
+  stills[index] = { img, cx: 0, cy: 0, zoom: 1 };
+  placeStill(index);
+  if (input) setFileLabel(input, file.name, true);
+  render();
+}
+
+async function loadPoster(file) {
+  posterSeq++;
+  const img = await readAsImage(file);
+  poster.img = img;
+  if (!els.title.value.trim()) {
+    els.title.value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[._-]+/g, ' ').trim();
+  }
+  setFileLabel(els.posterFile, file.name, true);
+  clampPoster();
+  render();
+}
+
+async function fetchImageData(url) {
+  if (window.filmApp && window.filmApp.fetchImage) {
+    const res = await window.filmApp.fetchImage(url);
+    if (!res || !res.ok) throw new Error((res && res.error) || 'download failed');
+    return res.data;
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const blob = await r.blob();
+  return await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result);
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
+
+function dataUrlToImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
+
+function usePosterData(dataUrl, label) {
+  return dataUrlToImage(dataUrl).then(img => {
+    poster.img = img;
+    setFileLabel(els.posterFile, label, true);
+    clampPoster();
+    render();
+  });
+}
+
+function coverSize(img, w, h) {
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  return { w: img.naturalWidth * k, h: img.naturalHeight * k };
+}
+
+function clampStill(k) {
+  const s = stills[k], sl = slotForStill(k);
+  if (!s || !sl) return;
+  s.zoom = Math.max(1, Math.min(4, s.zoom));
+  const midX = sl.x + sl.w / 2, midY = sl.y + sl.h / 2;
+  const c = coverSize(s.img, sl.w, sl.h);
+  const w = c.w * s.zoom, h = c.h * s.zoom;
+  const maxDx = Math.max(0, (w - sl.w) / 2), maxDy = Math.max(0, (h - sl.h) / 2);
+  s.cx = midX + Math.max(-maxDx, Math.min(maxDx, s.cx - midX));
+  s.cy = midY + Math.max(-maxDy, Math.min(maxDy, s.cy - midY));
+}
+
+function posterBounds() {
+  if (!poster.img) return null;
+  const W = poster.w, s = W / CARD_BASE_W;
+  if (els.cardStyle.checked) {
+    const H = CARD_BASE_H * s;
+    return { x: poster.cx - W / 2, y: poster.cy - H / 2, w: W, h: H };
+  }
+  const pw = CARD_PW * s, ph = CARD_PH * s;
+  return { x: poster.cx - pw / 2, y: poster.cy - ph / 2, w: pw, h: ph };
+}
+
+function clampPoster() {
+  const F = curFormat();
+  let b = posterBounds();
+  if (!b) return;
+  if (b.w >= F.w) poster.cx = F.w / 2;
+  else {
+    if (b.x < 0) poster.cx -= b.x;
+    b = posterBounds();
+    if (b.x + b.w > F.w) poster.cx -= b.x + b.w - F.w;
+  }
+  if (b.h >= F.h) poster.cy = F.h / 2;
+  else {
+    if (b.y < 0) poster.cy -= b.y;
+    b = posterBounds();
+    if (b.y + b.h > F.h) poster.cy -= b.y + b.h - F.h;
+  }
+}
+
+function drawCover(c, img, x, y, w, h) {
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+  c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+}
+
+function starPath(c, cx, cy, r) {
+  c.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const rad = k % 2 ? r * 0.45 : r;
+    const a = -Math.PI / 2 + k * Math.PI / 5;
+    const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+    k ? c.lineTo(x, y) : c.moveTo(x, y);
+  }
+  c.closePath();
+}
+
+function drawStars(c, cx, cy, rating, s) {
+  const r = 10 * s, gap = 26 * s, x0 = cx - 2 * gap;
+  for (let i = 0; i < 5; i++) {
+    const fill = Math.max(0, Math.min(1, rating - i));
+    const sx = x0 + i * gap;
+    starPath(c, sx, cy, r);
+    c.fillStyle = '#3d4f5c';
+    c.fill();
+    if (fill >= 0.5) {
+      c.save();
+      if (fill < 1) {
+        c.beginPath();
+        c.rect(sx - r * 1.2, cy - r * 1.2, r * 1.2, r * 2.4);
+        c.clip();
+      }
+      starPath(c, sx, cy, r);
+      c.fillStyle = '#00e054';
+      c.fill();
+      c.restore();
+    }
+  }
+}
+
+function drawLetterboxd(c, cx, cy, s) {
+  c.font = `bold ${Math.round(17 * s)}px Arial, sans-serif`;
+  const label = 'Letterboxd';
+  const tw = c.measureText(label).width;
+  const r = 4.5 * s, dg = 12 * s, gap = 11 * s;
+  const dotsW = r * 2 + dg * 2;
+  const x = cx - (dotsW + gap + tw) / 2;
+  const colors = ['#ff8000', '#00e054', '#40bcf4'];
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.arc(x + r + i * dg, cy, r, 0, Math.PI * 2);
+    c.fillStyle = colors[i];
+    c.fill();
+  }
+  c.fillStyle = '#00e054';
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.fillText(label, x + dotsW + gap, cy + 1 * s);
+}
+
+function drawPoster(c) {
+  if (!poster.img) return;
+  const W = poster.w, s = W / CARD_BASE_W;
+  const pw = CARD_PW * s, ph = CARD_PH * s;
+  if (els.cardStyle.checked) {
+    const H = CARD_BASE_H * s;
+    const x = poster.cx - W / 2, y = poster.cy - H / 2;
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.5)';
+    c.shadowBlur = 28 * s;
+    c.shadowOffsetY = 10 * s;
+    c.beginPath();
+    c.roundRect(x, y, W, H, 16 * s);
+    c.fillStyle = 'rgba(26,38,46,.94)';
+    c.fill();
+    c.restore();
+
+    const px = x + CARD_PAD * s, py = y + CARD_PAD * s;
+    c.save();
+    c.beginPath();
+    c.roundRect(px, py, pw, ph, 8 * s);
+    c.clip();
+    drawCover(c, poster.img, px, py, pw, ph);
+    c.restore();
+
+    const title = els.title.value.trim();
+    if (title) {
+      let size = 23 * s;
+      c.font = `bold ${size}px Arial, sans-serif`;
+      while (c.measureText(title).width > pw && size > 9 * s) {
+        size -= 0.5 * s;
+        c.font = `bold ${size}px Arial, sans-serif`;
+      }
+      let txt = title;
+      if (c.measureText(txt).width > pw) {
+        while (txt.length > 1 && c.measureText(txt + '…').width > pw) txt = txt.slice(0, -1);
+        txt += '…';
+      }
+      c.fillStyle = '#fff';
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText(txt, x + W / 2, y + CARD_TITLE_Y * s);
+    }
+    const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
+    drawStars(c, x + W / 2, y + CARD_STARS_Y * s, rating, s);
+    drawLetterboxd(c, x + W / 2, y + CARD_FOOT_Y * s, s);
+  } else {
+    const px = poster.cx - pw / 2, py = poster.cy - ph / 2;
+    c.save();
+    c.beginPath();
+    c.roundRect(px, py, pw, ph, 8 * s);
+    c.clip();
+    drawCover(c, poster.img, px, py, pw, ph);
+    c.restore();
+  }
+}
+
+function drawSlot(c, sl, guides) {
+  const s = stills[sl.still];
+  c.save();
+  c.beginPath();
+  c.rect(sl.x, sl.y, sl.w, sl.h);
+  c.clip();
+  c.fillStyle = '#10141a';
+  c.fillRect(sl.x, sl.y, sl.w, sl.h);
+  if (s) {
+    const cov = coverSize(s.img, sl.w, sl.h);
+    const w = cov.w * s.zoom, h = cov.h * s.zoom;
+    c.drawImage(s.img, s.cx - w / 2, s.cy - h / 2, w, h);
+  } else if (guides) {
+    const pad = Math.max(10, Math.min(24, sl.w * 0.08, sl.h * 0.08));
+    c.setLineDash([18, 14]);
+    c.lineWidth = 3;
+    c.strokeStyle = 'rgba(255,255,255,.16)';
+    c.strokeRect(sl.x + pad, sl.y + pad, sl.w - pad * 2, sl.h - pad * 2);
+    c.setLineDash([]);
+    c.fillStyle = 'rgba(255,255,255,.24)';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const fs = Math.min(34, sl.w * 0.09);
+    c.font = `600 ${fs}px system-ui, Arial, sans-serif`;
+    c.fillText(`Still ${sl.still + 1}`, sl.x + sl.w / 2, sl.y + sl.h / 2);
+  }
+  c.restore();
+}
+
+function render(guides = true) {
+  const F = curFormat(), S = curSlide();
+  ctx.fillStyle = '#0b0e12';
+  ctx.fillRect(0, 0, F.w, F.h);
+  for (const sl of S.slots) drawSlot(ctx, sl, guides);
+  if (S.poster) drawPoster(ctx);
+  if (guides) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    ctx.lineWidth = 2;
+    for (const sl of S.slots) ctx.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
+    ctx.restore();
+  }
+}
+
+function toCanvas(e) {
+  const r = view.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * view.width / r.width, y: (e.clientY - r.top) * view.height / r.height };
+}
+function inside(p, b) {
+  return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+}
+function slotAt(p) {
+  return curSlide().slots.find(sl => inside(p, sl)) || null;
+}
+
+let drag = null;
+
+view.addEventListener('pointerdown', e => {
+  const p = toCanvas(e);
+  const S = curSlide();
+  const b = S.poster ? posterBounds() : null;
+  if (b && inside(p, b)) {
+    drag = { type: 'poster', dx: p.x - poster.cx, dy: p.y - poster.cy };
+  } else {
+    const sl = slotAt(p);
+    if (sl) {
+      const s = stills[sl.still];
+      if (s) drag = { type: 'still', idx: sl.still, sx: p.x, sy: p.y, cx: s.cx, cy: s.cy };
+      else document.querySelector(`input[data-slot="${sl.still}"]`).click();
+    }
+  }
+  if (drag) {
+    view.style.cursor = 'grabbing';
+    try { view.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+});
+
+view.addEventListener('pointermove', e => {
+  const p = toCanvas(e);
+  if (!drag) {
+    const S = curSlide();
+    const b = S.poster ? posterBounds() : null;
+    if (b && inside(p, b)) view.style.cursor = 'move';
+    else {
+      const sl = slotAt(p);
+      view.style.cursor = sl && stills[sl.still] ? 'grab' : (sl ? 'pointer' : 'default');
+    }
+    return;
+  }
+  if (drag.type === 'poster') {
+    poster.cx = p.x - drag.dx;
+    poster.cy = p.y - drag.dy;
+    clampPoster();
+  } else {
+    const s = stills[drag.idx];
+    s.cx = drag.cx + (p.x - drag.sx);
+    s.cy = drag.cy + (p.y - drag.sy);
+    clampStill(drag.idx);
+  }
+  render();
+});
+
+function endDrag() {
+  drag = null;
+  view.style.cursor = 'default';
+}
+view.addEventListener('pointerup', endDrag);
+view.addEventListener('pointercancel', endDrag);
+
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = toCanvas(e);
+  const dir = e.deltaY < 0 ? 1.06 : 1 / 1.06;
+  const S = curSlide();
+  const b = S.poster ? posterBounds() : null;
+  if (b && inside(p, b)) {
+    poster.w = Math.max(140, Math.min(760, poster.w * dir));
+    clampPoster();
+    render();
+    return;
+  }
+  const sl = slotAt(p);
+  if (!sl) return;
+  const s = stills[sl.still];
+  if (!s) return;
+  const old = s.zoom;
+  s.zoom = Math.max(1, Math.min(4, old * dir));
+  const k = s.zoom / old;
+  s.cx = p.x + (s.cx - p.x) * k;
+  s.cy = p.y + (s.cy - p.y) * k;
+  clampStill(sl.still);
+  render();
+}, { passive: false });
+
+view.addEventListener('dragover', e => e.preventDefault());
+view.addEventListener('drop', e => {
+  e.preventDefault();
+  const file = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+  if (!file) return;
+  const p = toCanvas(e);
+  const S = curSlide();
+  const b = S.poster ? posterBounds() : null;
+  if (b && inside(p, b)) { loadPoster(file); return; }
+  const sl = slotAt(p);
+  if (sl) loadStill(sl.still, file);
+});
+
+document.querySelectorAll('input[data-slot]').forEach(input => {
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    if (f) loadStill(Number(input.dataset.slot), f, input);
+  });
+});
+
+els.posterFile.addEventListener('change', () => {
+  const f = els.posterFile.files[0];
+  if (f) loadPoster(f);
+});
+
+els.title.addEventListener('input', render);
+
+let filmIndex = -1, filmResults = [], searchTimer = null, searchSeq = 0, posterSeq = 0;
+
+async function browserSearch(q) {
+  const out = [];
+  try {
+    const r = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q));
+    const arr = await r.json();
+    for (const it of arr.slice(0, 8)) {
+      const s = it.show;
+      if (!s || !s.name) continue;
+      out.push({ t: s.name, y: s.premiered ? s.premiered.slice(0, 4) : '', kind: 'Series' });
+    }
+  } catch (e) {}
+  try {
+    const r = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=25&country=US');
+    const arr = (await r.json()).results || [];
+    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const m of arr) {
+      if (m.kind !== 'feature-movie' || !m.trackName) continue;
+      const name = m.trackName.replace(/\s*\(\d{4}\)\s*$/, '');
+      const lname = name.toLowerCase();
+      if (!tokens.every(tk => lname.includes(tk))) continue;
+      out.push({ t: name, y: (m.releaseDate || '').slice(0, 4), kind: 'Film' });
+    }
+  } catch (e) {}
+  const seen = new Set(), res = [];
+  for (const f of out) {
+    const k = f.t.toLowerCase() + '|' + f.y;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    res.push(f);
+    if (res.length >= 8) break;
+  }
+  return { ok: res.length > 0, results: res };
+}
+
+async function onlineSearch(q) {
+  if (window.filmApp && window.filmApp.searchTitles) return await window.filmApp.searchTitles(q);
+  return await browserSearch(q);
+}
+
+function renderSuggestions(results, note) {
+  titleList.textContent = '';
+  filmResults = results || [];
+  filmIndex = -1;
+  if (filmResults.length) {
+    filmResults.forEach((f, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.i = i;
+      const s = document.createElement('span');
+      s.textContent = f.t;
+      const y = document.createElement('em');
+      y.className = 'yr';
+      y.textContent = [f.kind, f.y].filter(Boolean).join(' · ');
+      b.append(s, y);
+      titleList.append(b);
+    });
+  } else if (note) {
+    const d = document.createElement('div');
+    d.className = 'note';
+    d.textContent = note;
+    titleList.append(d);
+  } else {
+    titleList.hidden = true;
+    return;
+  }
+  const rect = els.title.getBoundingClientRect();
+  titleList.classList.toggle('up', window.innerHeight - rect.bottom < 250);
+  titleList.hidden = false;
+}
+
+function onTitleInput() {
+  render();
+  const q = els.title.value.trim();
+  filmIndex = -1;
+  const seq = ++searchSeq;
+  clearTimeout(searchTimer);
+  if (q.length < 2) {
+    titleList.textContent = '';
+    titleList.hidden = true;
+    return;
+  }
+  if (titleList.hidden || !filmResults.length) renderSuggestions([], 'Searching…');
+  searchTimer = setTimeout(async () => {
+    let res;
+    try { res = await onlineSearch(q); } catch (e) { res = { ok: false, results: [] }; }
+    if (seq !== searchSeq) return;
+    if (!res || !res.results || !res.results.length) {
+      renderSuggestions([], res && res.ok ? 'No matches — you can still type it' : "Can't reach the online database — check internet");
+    } else {
+      renderSuggestions(res.results);
+    }
+  }, 280);
+}
+
+function pickFilm(i) {
+  const f = filmResults[i];
+  if (!f) return;
+  els.title.value = f.t;
+  titleList.hidden = true;
+  render();
+  if (!f.img) return;
+  toast('Fetching poster…');
+  const seq = ++posterSeq;
+  fetchImageData(f.img)
+    .then(d => dataUrlToImage(d))
+    .then(img => {
+      if (seq !== posterSeq) return;
+      poster.img = img;
+      setFileLabel(els.posterFile, 'IMDb poster', true);
+      clampPoster();
+      render();
+      toast(`Poster added for ${f.t}`);
+    })
+    .catch(() => {
+      if (seq !== posterSeq) return;
+      toast("Couldn't download the poster — use “Find posters & stills online…” to pick one", true);
+    });
+}
+
+function setActiveFilm(i) {
+  const btns = [...titleList.querySelectorAll('button')];
+  if (!btns.length) return;
+  filmIndex = (i + btns.length) % btns.length;
+  btns.forEach((b, k) => b.classList.toggle('active', k === filmIndex));
+  btns[filmIndex].scrollIntoView({ block: 'nearest' });
+}
+
+els.title.addEventListener('input', onTitleInput);
+els.title.addEventListener('focus', onTitleInput);
+els.title.addEventListener('blur', () => { titleList.hidden = true; });
+els.title.addEventListener('keydown', e => {
+  if (titleList.hidden || !filmResults.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); setActiveFilm(filmIndex + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveFilm(filmIndex - 1); }
+  else if (e.key === 'Enter' && filmIndex >= 0) { e.preventDefault(); pickFilm(filmIndex); }
+  else if (e.key === 'Escape') titleList.hidden = true;
+});
+titleList.addEventListener('mousedown', e => e.preventDefault());
+titleList.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) pickFilm(Number(b.dataset.i));
+});
+
+const posterModal = document.getElementById('posterModal');
+const posterQuery = document.getElementById('posterQuery');
+const posterResults = document.getElementById('posterResults');
+const tmdbToggle = document.getElementById('tmdbToggle');
+const tmdbForm = document.getElementById('tmdbForm');
+const tmdbKeyInput = document.getElementById('tmdbKey');
+const tmdbHint = document.getElementById('tmdbHint');
+let posterSearchSeq = 0;
+
+function getTmdbKey() {
+  try { return localStorage.getItem('fsm_tmdb_key') || ''; } catch (e) { return ''; }
+}
+function setTmdbKey(k) {
+  try { if (k) localStorage.setItem('fsm_tmdb_key', k); else localStorage.removeItem('fsm_tmdb_key'); } catch (e) {}
+}
+function updateTmdbUi() {
+  tmdbToggle.textContent = getTmdbKey()
+    ? 'TMDB API key saved ✓ — click to change or remove'
+    : 'Add a free TMDB API key for lots more posters & film stills';
+}
+
+function openPosterModal() {
+  posterModal.hidden = false;
+  posterQuery.value = els.title.value.trim();
+  tmdbForm.hidden = true;
+  tmdbHint.hidden = true;
+  tmdbKeyInput.value = getTmdbKey();
+  updateTmdbUi();
+  posterQuery.focus();
+  posterQuery.select();
+  runPosterSearch();
+}
+
+function closePosterModal() {
+  posterModal.hidden = true;
+  posterSearchSeq++;
+}
+
+function posterNote(text) {
+  posterResults.textContent = '';
+  const n = document.createElement('div');
+  n.className = 'poster-note';
+  n.textContent = text;
+  posterResults.append(n);
+}
+
+const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3']];
+
+function buildImageCard(it) {
+  const card = document.createElement('div');
+  card.className = 'poster-item' + (it.kind === 'still' ? ' is-still' : '');
+  const thumb = document.createElement('button');
+  thumb.type = 'button';
+  thumb.className = 'pi-thumb';
+  thumb.title = 'Click, then choose where to use it';
+  const im = document.createElement('img');
+  im.src = it.data;
+  im.alt = it.label;
+  thumb.append(im);
+  const sp = document.createElement('span');
+  sp.className = 'pi-label';
+  sp.textContent = it.label + ' ';
+  const src = document.createElement('em');
+  src.textContent = it.source;
+  sp.append(src);
+  const actions = document.createElement('div');
+  actions.className = 'pi-actions';
+  for (const [target, label] of PICK_TARGETS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.target = target;
+    b.textContent = label;
+    actions.append(b);
+  }
+  thumb.addEventListener('click', () => {
+    const wasOpen = card.classList.contains('open');
+    posterResults.querySelectorAll('.poster-item.open').forEach(x => x.classList.remove('open'));
+    if (!wasOpen) card.classList.add('open');
+  });
+  actions.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) applyPickedImage(it, b.dataset.target);
+  });
+  card.append(thumb, sp, actions);
+  return card;
+}
+
+function renderImageSection(title, noteEmpty, items) {
+  const grp = document.createElement('div');
+  grp.className = 'poster-group';
+  const h = document.createElement('h4');
+  h.textContent = title + (items.length ? ` (${items.length})` : '');
+  grp.append(h);
+  if (items.length) {
+    const row = document.createElement('div');
+    row.className = 'poster-row';
+    items.forEach(it => row.append(buildImageCard(it)));
+    grp.append(row);
+  } else {
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = noteEmpty;
+    grp.append(n);
+  }
+  posterResults.append(grp);
+}
+
+async function applyPickedImage(it, target) {
+  try {
+    if (target === 'poster') {
+      posterSeq++;
+      await usePosterData(it.data, it.source + ' poster');
+      toast(`Poster set from ${it.source}`);
+    } else {
+      const k = Number(target);
+      const img = await dataUrlToImage(it.data);
+      stills[k] = { img, cx: 0, cy: 0, zoom: 1 };
+      placeStill(k);
+      const inp = document.querySelector(`input[data-slot="${k}"]`);
+      if (inp) setFileLabel(inp, it.source + ' still', true);
+      render();
+      toast(`Still ${k + 1} set from ${it.source}`);
+    }
+    closePosterModal();
+  } catch (e) {
+    toast('Could not use that image', true);
+  }
+}
+
+async function runPosterSearch() {
+  const q = posterQuery.value.trim();
+  const key = getTmdbKey();
+  const seq = ++posterSearchSeq;
+  if (q.length < 2) { posterNote('Type a film or series title and press Enter.'); return; }
+  if (!(window.filmApp && window.filmApp.searchImages)) {
+    posterNote('Online poster & still search works in the desktop app. Use the file pickers above to upload your own images.');
+    return;
+  }
+  posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes' + (key ? ' and TMDB' : '') + '…');
+  let res = null;
+  try { res = await window.filmApp.searchImages(q, key); } catch (e) {}
+  if (seq !== posterSearchSeq) return;
+
+  const errs = (res && res.errors) || [];
+  const tmdbErr = errs.find(e => e.source === 'TMDB');
+  const badKey = tmdbErr && /401/.test(tmdbErr.message);
+
+  if (!res || !res.items || !res.items.length) {
+    posterResults.textContent = '';
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = badKey
+      ? 'TMDB rejected the API key — click the TMDB link above to fix or remove it.'
+      : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found — try another spelling or a shorter title.');
+    posterResults.append(n);
+    return;
+  }
+
+  posterResults.textContent = '';
+  if (badKey) {
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.';
+    posterResults.append(n);
+  }
+  renderImageSection('Stills & backdrops', 'No stills found from free sources — add a TMDB API key above for film/series backdrops.', res.items.filter(i => i.kind === 'still'));
+  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', res.items.filter(i => i.kind !== 'still'));
+  const tip = document.createElement('div');
+  tip.className = 'poster-note';
+  tip.textContent = 'Click an image, then choose Poster or Still 1–3.';
+  posterResults.prepend(tip);
+}
+
+document.getElementById('morePosters').addEventListener('click', openPosterModal);
+document.getElementById('posterClose').addEventListener('click', closePosterModal);
+document.getElementById('posterSearchBtn').addEventListener('click', runPosterSearch);
+posterQuery.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); runPosterSearch(); }
+  else if (e.key === 'Escape') closePosterModal();
+});
+tmdbToggle.addEventListener('click', () => {
+  const show = tmdbForm.hidden;
+  tmdbForm.hidden = !show;
+  tmdbHint.hidden = !show;
+  if (show) { tmdbKeyInput.value = getTmdbKey(); tmdbKeyInput.focus(); }
+});
+tmdbKeyInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('tmdbSave').click(); }
+});
+document.getElementById('tmdbSave').addEventListener('click', () => {
+  setTmdbKey(tmdbKeyInput.value.trim());
+  tmdbForm.hidden = true;
+  tmdbHint.hidden = true;
+  updateTmdbUi();
+  runPosterSearch();
+});
+posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) closePosterModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterModal.hidden) closePosterModal(); });
+
+els.rating.addEventListener('input', render);
+els.cardStyle.addEventListener('change', () => { clampPoster(); render(); });
+
+function updateExportLabel() {
+  const F = curFormat();
+  els.download.textContent = F.slides.length > 1 ? `Download ${F.slides.length} slides` : `Download ${F.w}×${F.h}`;
+}
+
+function buildSlideBar() {
+  const F = curFormat();
+  els.slideBar.textContent = '';
+  if (F.slides.length < 2) { els.slideBar.hidden = true; return; }
+  F.slides.forEach((sd, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'slide' + (i === slideIdx ? ' active' : '');
+    b.textContent = `${i + 1} · ${sd.name || 'Slide'}`;
+    b.addEventListener('click', () => {
+      slideIdx = i;
+      buildSlideBar();
+      render();
+    });
+    els.slideBar.append(b);
+  });
+  els.slideBar.hidden = false;
+}
+
+function fitView() {
+  const F = curFormat();
+  const main = document.querySelector('main');
+  const cs = getComputedStyle(main);
+  const availW = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const bar = els.slideBar.hidden ? 0 : els.slideBar.offsetHeight + 10;
+  const availH = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - bar;
+  const k = Math.max(0.01, Math.min(availW / F.w, availH / F.h));
+  view.style.width = Math.floor(F.w * k) + 'px';
+  view.style.height = Math.floor(F.h * k) + 'px';
+}
+
+function setFormat(key) {
+  fmtKey = key;
+  slideIdx = 0;
+  const F = curFormat();
+  view.width = F.w;
+  view.height = F.h;
+  for (let k = 0; k < 3; k++) if (stills[k]) placeStill(k);
+  poster.cx = F.posterDef.cx;
+  poster.cy = F.posterDef.cy;
+  poster.w = F.posterDef.w;
+  clampPoster();
+  document.querySelectorAll('.fmt').forEach(b => b.classList.toggle('active', b.dataset.fmt === key));
+  buildSlideBar();
+  updateExportLabel();
+  fitView();
+  render();
+}
+
+function buildFormatButtons() {
+  const wrap = document.getElementById('fmtList');
+  let lastGroup = '';
+  for (const key of Object.keys(FORMATS)) {
+    const f = FORMATS[key];
+    const grp = f.group || 'Instagram';
+    if (grp !== lastGroup) {
+      lastGroup = grp;
+      const h = document.createElement('div');
+      h.className = 'fmt-group';
+      h.textContent = grp;
+      wrap.append(h);
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fmt';
+    b.dataset.fmt = key;
+    const name = document.createElement('span');
+    name.textContent = f.label;
+    const sub = document.createElement('small');
+    sub.textContent = f.sub;
+    b.append(name, sub);
+    b.addEventListener('click', () => setFormat(key));
+    wrap.append(b);
+  }
+}
+
+function fileBase(F, s) {
+  const parts = [F.out];
+  if (F.slides.length > 1) {
+    parts.push(String(s + 1));
+    if (F.slides[s].name) parts.push(F.slides[s].name.toLowerCase().replace(/\s+/g, '-'));
+  }
+  return parts.join('-');
+}
+
+let toastTimer = null;
+function toast(msg, isErr) {
+  els.toast.textContent = msg;
+  els.toast.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { els.toast.className = ''; }, 4500);
+}
+
+function browserDownload(f) {
+  const a = document.createElement('a');
+  a.href = f.data;
+  a.download = f.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function exportAll() {
+  const F = curFormat();
+  const ext = els.format.value;
+  const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+  const keep = slideIdx;
+  const files = [];
+  for (let s = 0; s < F.slides.length; s++) {
+    slideIdx = s;
+    render(false);
+    files.push({ name: `${fileBase(F, s)}.${ext}`, data: view.toDataURL(mime, 0.93) });
+  }
+  slideIdx = keep;
+  render();
+  if (window.filmApp) {
+    try {
+      const res = await window.filmApp.saveFiles(files);
+      if (res && res.ok) toast(`Saved ${res.count} image${res.count > 1 ? 's' : ''} to ${res.dir}`);
+      else if (res && res.error) toast('Save failed: ' + res.error, true);
+    } catch (err) {
+      toast('Save failed: ' + err.message, true);
+    }
+  } else {
+    files.forEach((f, i) => setTimeout(() => browserDownload(f), i * 400));
+    toast(files.length > 1 ? `Downloading ${files.length} images…` : 'Downloading…');
+  }
+}
+
+els.download.addEventListener('click', exportAll);
+
+document.getElementById('removePoster').addEventListener('click', () => {
+  posterSeq++;
+  poster.img = null;
+  els.posterFile.value = '';
+  setFileLabel(els.posterFile, 'empty', false);
+  render();
+});
+
+document.getElementById('clearAll').addEventListener('click', () => {
+  posterSeq++;
+  for (let k = 0; k < 3; k++) stills[k] = null;
+  poster.img = null;
+  poster.cx = curFormat().posterDef.cx;
+  poster.cy = curFormat().posterDef.cy;
+  poster.w = curFormat().posterDef.w;
+  document.querySelectorAll('input[data-slot]').forEach(inp => {
+    inp.value = '';
+    setFileLabel(inp, 'empty', false);
+  });
+  els.posterFile.value = '';
+  setFileLabel(els.posterFile, 'empty', false);
+  els.title.value = '';
+  els.rating.value = '4.5';
+  render();
+});
+
+buildFormatButtons();
+setFormat('story3');
+window.addEventListener('resize', fitView);
+</script>
+</body>
+</html>
