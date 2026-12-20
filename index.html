@@ -254,6 +254,14 @@
       </div>
       <div class="tmdb-hint" id="tmdbHint" hidden>Free key: themoviedb.org → Settings → API → API Key (v3 auth). Stored only on this PC.</div>
     </div>
+    <div class="tmdb-row">
+      <button type="button" class="linkish" id="fanartToggle">Add a free Fanart.tv API key for HD 1080p backdrops &amp; posters</button>
+      <div class="tmdb-form" id="fanartForm" hidden>
+        <input type="text" id="fanartKey" placeholder="Paste your Fanart.tv API key…" autocomplete="off" spellcheck="false">
+        <button type="button" id="fanartSave">Save</button>
+      </div>
+      <div class="tmdb-hint" id="fanartHint" hidden>Free key from fanart.tv (account → API keys). Stored only on this PC.</div>
+    </div>
     <div id="posterResults" class="poster-results"></div>
   </div>
 </div>
@@ -960,6 +968,10 @@ const tmdbToggle = document.getElementById('tmdbToggle');
 const tmdbForm = document.getElementById('tmdbForm');
 const tmdbKeyInput = document.getElementById('tmdbKey');
 const tmdbHint = document.getElementById('tmdbHint');
+const fanartToggle = document.getElementById('fanartToggle');
+const fanartForm = document.getElementById('fanartForm');
+const fanartKeyInput = document.getElementById('fanartKey');
+const fanartHint = document.getElementById('fanartHint');
 let posterSearchSeq = 0;
 
 function getTmdbKey() {
@@ -973,6 +985,17 @@ function updateTmdbUi() {
     ? 'TMDB API key saved ✓ — click to change or remove'
     : 'Add a free TMDB API key for lots more posters & film stills';
 }
+function getFanartKey() {
+  try { return localStorage.getItem('fsm_fanart_key') || ''; } catch (e) { return ''; }
+}
+function setFanartKey(k) {
+  try { if (k) localStorage.setItem('fsm_fanart_key', k); else localStorage.removeItem('fsm_fanart_key'); } catch (e) {}
+}
+function updateFanartUi() {
+  fanartToggle.textContent = getFanartKey()
+    ? 'Fanart.tv API key saved ✓ — click to change or remove'
+    : 'Add a free Fanart.tv API key for HD 1080p backdrops & posters';
+}
 
 function openPosterModal() {
   posterModal.hidden = false;
@@ -981,6 +1004,10 @@ function openPosterModal() {
   tmdbHint.hidden = true;
   tmdbKeyInput.value = getTmdbKey();
   updateTmdbUi();
+  fanartForm.hidden = true;
+  fanartHint.hidden = true;
+  fanartKeyInput.value = getFanartKey();
+  updateFanartUi();
   posterQuery.focus();
   posterQuery.select();
   runPosterSearch();
@@ -1085,20 +1112,23 @@ async function applyPickedImage(it, target) {
 async function runPosterSearch() {
   const q = posterQuery.value.trim();
   const key = getTmdbKey();
+  const fKey = getFanartKey();
   const seq = ++posterSearchSeq;
   if (q.length < 2) { posterNote('Type a film or series title and press Enter.'); return; }
   if (!(window.filmApp && window.filmApp.searchImages)) {
     posterNote('Online poster & still search works in the desktop app. Use the file pickers above to upload your own images.');
     return;
   }
-  posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes' + (key ? ' and TMDB' : '') + '…');
+  posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
   let res = null;
-  try { res = await window.filmApp.searchImages(q, key); } catch (e) {}
+  try { res = await window.filmApp.searchImages(q, key, fKey); } catch (e) {}
   if (seq !== posterSearchSeq) return;
 
   const errs = (res && res.errors) || [];
   const tmdbErr = errs.find(e => e.source === 'TMDB');
   const badKey = tmdbErr && /401/.test(tmdbErr.message);
+  const fanartErr = errs.find(e => e.source === 'Fanart.tv');
+  const badFanart = fanartErr && /401/.test(fanartErr.message);
 
   if (!res || !res.items || !res.items.length) {
     posterResults.textContent = '';
@@ -1106,19 +1136,23 @@ async function runPosterSearch() {
     n.className = 'poster-note';
     n.textContent = badKey
       ? 'TMDB rejected the API key — click the TMDB link above to fix or remove it.'
-      : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found — try another spelling or a shorter title.');
+      : badFanart
+        ? 'Fanart.tv rejected the API key — click the Fanart.tv link above to fix or remove it.'
+        : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found — try another spelling or a shorter title.');
     posterResults.append(n);
     return;
   }
 
   posterResults.textContent = '';
-  if (badKey) {
+  if (badKey || badFanart) {
     const n = document.createElement('div');
     n.className = 'poster-note';
-    n.textContent = 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.';
+    n.textContent = badKey
+      ? 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.'
+      : 'Fanart.tv rejected the API key (HTTP 401) — click the Fanart.tv link above to fix or remove it.';
     posterResults.append(n);
   }
-  renderImageSection('Stills & backdrops', 'No stills found from free sources — add a TMDB API key above for film/series backdrops.', res.items.filter(i => i.kind === 'still'));
+  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', res.items.filter(i => i.kind === 'still'));
   renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', res.items.filter(i => i.kind !== 'still'));
   const tip = document.createElement('div');
   tip.className = 'poster-note';
@@ -1147,6 +1181,22 @@ document.getElementById('tmdbSave').addEventListener('click', () => {
   tmdbForm.hidden = true;
   tmdbHint.hidden = true;
   updateTmdbUi();
+  runPosterSearch();
+});
+fanartToggle.addEventListener('click', () => {
+  const show = fanartForm.hidden;
+  fanartForm.hidden = !show;
+  fanartHint.hidden = !show;
+  if (show) { fanartKeyInput.value = getFanartKey(); fanartKeyInput.focus(); }
+});
+fanartKeyInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('fanartSave').click(); }
+});
+document.getElementById('fanartSave').addEventListener('click', () => {
+  setFanartKey(fanartKeyInput.value.trim());
+  fanartForm.hidden = true;
+  fanartHint.hidden = true;
+  updateFanartUi();
   runPosterSearch();
 });
 posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) closePosterModal(); });

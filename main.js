@@ -15,9 +15,14 @@ const TYPE_LABELS = {
   tvMovie: 'TV film',
 };
 
-function fetchJson(url, timeoutMs = 6000) {
+function fetchText(url, headers = {}, timeoutMs = 8000, depth = 0) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } }, res => {
+    const req = https.get(url, { headers: { 'User-Agent': UA, ...headers } }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && depth < 4) {
+        res.resume();
+        resolve(fetchText(new URL(res.headers.location, url).toString(), headers, timeoutMs, depth + 1));
+        return;
+      }
       if (res.statusCode !== 200) {
         res.resume();
         reject(new Error('HTTP ' + res.statusCode));
@@ -27,15 +32,74 @@ function fetchJson(url, timeoutMs = 6000) {
       res.setEncoding('utf8');
       res.on('data', c => {
         body += c;
-        if (body.length > 2e6) req.destroy(new Error('Response too large'));
+        if (body.length > 4e6) req.destroy(new Error('Response too large'));
       });
-      res.on('end', () => {
-        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
-      });
+      res.on('end', () => resolve(body));
+      res.on('error', reject);
+      res.on('aborted', () => reject(new Error('aborted')));
     });
     req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
     req.on('error', reject);
   });
+}
+
+async function fetchJson(url, timeoutMs = 6000) {
+  return JSON.parse(await fetchText(url, { 'Accept': 'application/json' }, timeoutMs));
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// FilmGrab and Movie Screencaps throttle bursts, so their requests run one at a time with a gap.
+const gates = new Map();
+function serialize(key, gapMs, fn) {
+  const prev = gates.get(key) || Promise.resolve();
+  const run = prev.then(async () => {
+    await sleep(gapMs);
+    return fn();
+  });
+  gates.set(key, run.catch(() => {}));
+  return run;
+}
+
+function normTitle(s) {
+  return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\((?:[^)]*)\)|\[[^\]]*\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function matchTokens(q) {
+  return normTitle(q).split(' ').filter(t => t && !/^\d{4}$/.test(t));
+}
+
+function matchTitle(list, q, nameOf) {
+  const qn = normTitle(q);
+  const toks = matchTokens(q);
+  const exact = list.find(x => normTitle(nameOf(x)) === qn);
+  if (exact) return exact;
+  if (!toks.length) return list[0] || null;
+  return list.find(x => {
+    const nt = normTitle(nameOf(x)).split(' ');
+    return toks.every(t => nt.includes(t));
+  }) || null;
+}
+
+function spread(arr, n) {
+  if (arr.length <= n) return arr.slice();
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(arr[Math.round(i * (arr.length - 1) / (n - 1))]);
+  return [...new Set(out)];
+}
+
+async function mapLimit(list, limit, fn) {
+  const out = new Array(list.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const i = next++;
+      out[i] = await fn(list[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
+  return out;
 }
 
 // Letterboxd rejects Node's TLS/header fingerprint with 403; system curl gets through.
@@ -75,6 +139,8 @@ function fetchBuffer(url, timeoutMs = 9000, maxBytes = 12 * 1024 * 1024, depth =
         chunks.push(c);
       });
       res.on('end', () => resolve({ buf: Buffer.concat(chunks), type: res.headers['content-type'] || 'image/jpeg' }));
+      res.on('error', reject);
+      res.on('aborted', () => reject(new Error('aborted')));
     });
     req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
     req.on('error', reject);
@@ -101,7 +167,7 @@ async function imdbRaw(q) {
     if (!it.id || !String(it.id).startsWith('tt') || !it.l) continue;
     const kind = TYPE_LABELS[it.qid];
     if (!kind) continue;
-    out.push({ t: it.l, y: it.y || '', kind, img: (it.i && it.i.imageUrl) || '' });
+    out.push({ id: it.id, t: it.l, y: it.y || '', kind, img: (it.i && it.i.imageUrl) || '' });
   }
   return out;
 }
@@ -258,37 +324,142 @@ async function tmdbImages(q, key) {
   return items;
 }
 
-ipcMain.handle('search-images', async (event, q, tmdbKey) => {
+async function shotCafeImages(q) {
+  const search = async term => {
+    const txt = await fetchText('https://shot.cafe/server.php?z=movies&q=' + encodeURIComponent(term), { 'Referer': 'https://shot.cafe/', 'Accept': 'application/json' });
+    const data = JSON.parse(txt);
+    return Array.isArray(data) ? data : [];
+  };
+  let list = await search(q);
+  if (!list.length) {
+    const words = q.split(/\s+/).filter(w => w.length >= 4);
+    if (words.length > 1) list = await search(words[0]);
+  }
+  const hit = matchTitle(list.filter(x => x && x.pslug && /^[a-z0-9-]+$/i.test(x.pslug)), q, x => x.title);
+  if (!hit) return [];
+  const html = await fetchText('https://shot.cafe/results.php?j=1&tz=movie&movie=' + hit.pslug + '&page=1', {
+    'Referer': 'https://shot.cafe/movie/' + hit.pslug, 'Accept': 'text/html,application/xhtml+xml',
+  });
+  const urls = [];
+  const re = /data-img-img="(\/images\/o\/[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html)) && urls.length < 40) urls.push('https://shot.cafe' + m[1]);
+  const label = hit.title + (hit.year ? ' (' + hit.year + ')' : '');
+  return spread(urls, 14).map(url => ({ url, label: label + ' · Shot.Cafe', kind: 'still' }));
+}
+
+const fgCache = new Map();
+
+async function filmGrabImages(q) {
+  const ck = q.toLowerCase();
+  if (fgCache.has(ck)) return fgCache.get(ck);
+  const items = await serialize('filmgrab', 1200, async () => {
+    const posts = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts?search=' + encodeURIComponent(q) + '&per_page=8&_fields=id,title');
+    const hit = matchTitle((Array.isArray(posts) ? posts : []).filter(p => p && p.id), q, p => p.title && p.title.rendered);
+    if (!hit) return [];
+    await sleep(1100);
+    const post = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts/' + hit.id + '?_fields=content');
+    const html = (post && post.content && post.content.rendered) || '';
+    const urls = [];
+    const re = /https?:\/\/film-grab\.com\/wp-content\/uploads\/photo-gallery\/(?!thumb\/)[^"'\s)<>]+\.(?:jpe?g|png|webp)/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      if (!urls.includes(m[0])) urls.push(m[0]);
+    }
+    const label = unescapeHtml(hit.title.rendered || q);
+    return spread(urls, 14).map(url => ({ url, label: label + ' · FilmGrab', kind: 'still' }));
+  });
+  if (items.length) {
+    fgCache.set(ck, items);
+    if (fgCache.size > 80) fgCache.delete(fgCache.keys().next().value);
+  }
+  return items;
+}
+
+async function movieScreencapsImages(q) {
+  return serialize('mscreencaps', 1500, async () => {
+    const data = await fetchJson('https://movie-screencaps.com/wp-json/wp/v2/search?search=' + encodeURIComponent(q) + '&per_page=10&_fields=title,url');
+    const list = (Array.isArray(data) ? data : []).filter(x => x && /^https:\/\/movie-screencaps\.com\/[a-z0-9-]+\/$/.test(x.url || ''));
+    const hit = matchTitle(list, q, x => x.title);
+    if (!hit) return [];
+    await sleep(1300);
+    const html = await fetchText(hit.url, { 'Accept': 'text/html,application/xhtml+xml' });
+    if (/<title>\s*Bot Verification/i.test(html.slice(0, 1500))) throw new Error('rate limited (bot check) — try again in a minute');
+    const urls = [];
+    const re = /href="(https:\/\/i0\.wp\.com\/imgs\.screencaps\.us\/[^"?]+\.(?:jpe?g|png))(?:\?[^"]*)?"/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      if (!urls.includes(m[1])) urls.push(m[1]);
+    }
+    const label = unescapeHtml(hit.title || q);
+    return spread(urls, 10).map(url => ({ url: url + '?ssl=1', label: label + ' · Movie Screencaps', kind: 'still' }));
+  });
+}
+
+async function fanartImages(q, key) {
+  const titles = await searchTitles(q).catch(() => []);
+  const hit = matchTitle(titles, q, t => t.t);
+  if (!hit || !/^tt\d+$/.test(hit.id || '')) return [];
+  const isTv = hit.kind !== 'Film';
+  const data = await fetchJson('https://webservice.fanart.tv/v3/' + (isTv ? 'tv' : 'movies') + '/' + hit.id + '?api_key=' + encodeURIComponent(key));
+  const label = hit.t + (hit.y ? ' (' + hit.y + ')' : '');
+  const items = [];
+  const add = (arr, kind, tag, max) => {
+    const sorted = (Array.isArray(arr) ? arr : []).filter(x => x && x.url)
+      .sort((a, b) => Number(b.likes || 0) - Number(a.likes || 0));
+    let n = 0;
+    for (const x of sorted) {
+      if (n >= max) break;
+      if (items.some(i => i.url === x.url)) continue;
+      items.push({ url: x.url, label: label + ' · Fanart.tv ' + tag, kind });
+      n++;
+    }
+  };
+  add(isTv ? data.showbackground : data.moviebackground, 'still', 'backdrop', 6);
+  add(isTv ? data.tvthumb : data.moviethumb, 'still', 'thumb', 2);
+  add(isTv ? data.tvposter : data.movieposter, 'poster', 'poster', 5);
+  return items;
+}
+
+ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey) => {
   q = String(q || '').trim();
   if (q.length < 2) return { ok: false, items: [], errors: [], error: 'Type a title to search' };
   const key = String(tmdbKey || '').trim();
+  const fKey = String(fanartKey || '').trim();
   const jobs = [
     ['IMDb', () => imdbImages(q)],
     ['Letterboxd', () => letterboxdImages(q)],
     ['TVMaze', () => tvmazeImages(q)],
     ['iTunes', () => itunesImages(q)],
+    ['Shot.Cafe', () => shotCafeImages(q)],
+    ['FilmGrab', () => filmGrabImages(q)],
+    ['Movie Screencaps', () => movieScreencapsImages(q)],
   ];
   if (key) jobs.push(['TMDB', () => tmdbImages(q, key)]);
+  if (fKey) jobs.push(['Fanart.tv', () => fanartImages(q, fKey)]);
   const errors = [];
-  const perSource = await Promise.all(jobs.map(async ([source, fn]) => {
-    let list;
+  const lists = await Promise.all(jobs.map(async ([source, fn]) => {
     try {
-      list = await fn();
+      const list = await fn();
+      return list.slice(0, 20).map(it => ({ source, ...it }));
     } catch (err) {
       errors.push({ source, message: err.message });
       return [];
     }
-    const linked = await Promise.all(list.slice(0, 20).map(async it => {
-      try {
-        const img = await fetchBuffer(it.url);
-        return { source, kind: it.kind, label: it.label, data: toDataUrl(img) };
-      } catch (e) {
-        return null;
-      }
-    }));
-    return linked.filter(Boolean);
   }));
-  const items = perSource.flat();
+  const tasks = lists.flat();
+  const dl = new Array(tasks.length);
+  const running = mapLimit(tasks, 10, async (it, i) => {
+    try {
+      const img = await fetchBuffer(it.url, 12000);
+      dl[i] = { source: it.source, kind: it.kind, label: it.label, data: toDataUrl(img) };
+    } catch (e) {
+      dl[i] = null;
+    }
+  });
+  // Slow hosts (fanart.tv assets can take ~10s each) shouldn't keep the picker spinning; return what arrived.
+  await Promise.race([running, sleep(40000)]);
+  const items = dl.filter(Boolean);
   return { ok: items.length > 0, items, errors };
 });
 
@@ -322,16 +493,19 @@ function createWindow() {
           'const r2 = await window.filmApp.searchTitles("la casa de papel");' +
           'const r3 = await window.filmApp.searchTitles("\\uAE30\\uC0DD\\uCDA9");' +
           'const cnt = r => { const m = {}; for (const i of r.items) { const k = i.source + ":" + i.kind; m[k] = (m[k] || 0) + 1; } return m; };' +
-          'const p1 = await window.filmApp.searchImages("carol", "");' +
-          'const p2 = await window.filmApp.searchImages("money heist", "");' +
-          'const p3 = await window.filmApp.searchImages("carol", "00000000000000000000000000000000");' +
+          'const fk = ' + JSON.stringify(process.env.FSM_FANART_KEY || '') + ';' +
+          'const p1 = await window.filmApp.searchImages("parasite", "", fk);' +
+          'const p2 = await window.filmApp.searchImages("money heist", "", fk);' +
+          'const p3 = await window.filmApp.searchImages("carol", "00000000000000000000000000000000", "");' +
+          'const p4 = await window.filmApp.searchImages("the batman", "", "");' +
           'let auto = null;' +
           'if (r1.results[0] && r1.results[0].img) { const f = await window.filmApp.fetchImage(r1.results[0].img); auto = f.ok ? f.data.slice(0, 30) : ("ERR " + f.error); }' +
           'return JSON.stringify({' +
           ' title: document.title, ok: r1.ok && r2.ok && r3.ok, auto,' +
           ' r1: r1.results.slice(0, 1), r3: r3.results.slice(0, 1),' +
           ' p1: cnt(p1), p1err: p1.errors.map(e => e.source + ":" + e.message),' +
-          ' p2: cnt(p2), p3err: p3.errors.map(e => e.source + ":" + e.message),' +
+          ' p2: cnt(p2), p2err: p2.errors.map(e => e.source + ":" + e.message), p3err: p3.errors.map(e => e.source + ":" + e.message),' +
+          ' p4: cnt(p4), p4err: p4.errors.map(e => e.source + ":" + e.message),' +
           ' lbl: [...document.querySelectorAll("#posterModal h3")].map(x => x.textContent) });' +
           '})()';
         const info = await win.webContents.executeJavaScript(script);
