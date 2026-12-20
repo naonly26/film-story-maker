@@ -1,0 +1,498 @@
+/* Android app bridge: gives index.html the same window.filmApp API that preload.js provides on desktop. */
+(function () {
+  const Cap = window.Capacitor;
+  if (window.filmApp || !Cap || typeof Cap.isNativePlatform !== 'function' || !Cap.isNativePlatform()) return;
+  const Plugins = Cap.Plugins || {};
+  const Http = Plugins.CapacitorHttp;
+  if (!Http) return;
+
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+  const TYPE_LABELS = {
+    movie: 'Film',
+    tvSeries: 'Series',
+    tvMiniSeries: 'Mini-series',
+    tvMovie: 'TV film',
+  };
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // FilmGrab and Movie Screencaps throttle bursts, so their requests run one at a time with a gap.
+  const gates = new Map();
+  function serialize(key, gapMs, fn) {
+    const prev = gates.get(key) || Promise.resolve();
+    const run = prev.then(async () => {
+      await sleep(gapMs);
+      return fn();
+    });
+    gates.set(key, run.catch(() => {}));
+    return run;
+  }
+
+  function normTitle(s) {
+    return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\((?:[^)]*)\)|\[[^\]]*\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function matchTokens(q) {
+    return normTitle(q).split(' ').filter(t => t && !/^\d{4}$/.test(t));
+  }
+
+  function matchTitle(list, q, nameOf) {
+    const qn = normTitle(q);
+    const toks = matchTokens(q);
+    const exact = list.find(x => normTitle(nameOf(x)) === qn);
+    if (exact) return exact;
+    if (!toks.length) return list[0] || null;
+    return list.find(x => {
+      const nt = normTitle(nameOf(x)).split(' ');
+      return toks.every(t => nt.includes(t));
+    }) || null;
+  }
+
+  function spread(arr, n) {
+    if (arr.length <= n) return arr.slice();
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(arr[Math.round(i * (arr.length - 1) / (n - 1))]);
+    return [...new Set(out)];
+  }
+
+  function unescapeHtml(s) {
+    return String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  }
+
+  /* ---------- native HTTP (no CORS, same hosts as the desktop app) ---------- */
+
+  async function http(opts) {
+    return await Http.request({ method: 'GET', connectTimeout: 6000, readTimeout: 10000, responseType: 'text', ...opts });
+  }
+
+  async function fetchText(url, headers = {}, timeoutMs = 8000) {
+    const res = await http({ url, headers: { 'User-Agent': UA, ...headers }, readTimeout: Math.max(6000, Math.round(timeoutMs)) });
+    if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status);
+    if (res.data === undefined || res.data === null || res.data === '') throw new Error('Empty response');
+    return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+  }
+
+  async function fetchJson(url, timeoutMs = 6000) {
+    const res = await http({ url, headers: { 'User-Agent': UA, 'Accept': 'application/json' }, readTimeout: Math.max(6000, Math.round(timeoutMs)) });
+    if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status);
+    if (typeof res.data === 'string') {
+      try { return JSON.parse(res.data); } catch (e) { throw new Error('Bad JSON'); }
+    }
+    return res.data;
+  }
+
+  function stripDataUrl(s) {
+    return String(s || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+  }
+
+  function sniffImageType(b64) {
+    try {
+      const bin = atob(String(b64).slice(0, 16));
+      if (bin.length > 11) {
+        const b0 = bin.charCodeAt(0), b1 = bin.charCodeAt(1);
+        if (b0 === 0x89 && b1 === 0x50) return 'image/png';
+        if (b0 === 0x47 && b1 === 0x49) return 'image/gif';
+        if (b0 === 0x52 && b1 === 0x49) return 'image/webp';
+      }
+    } catch (e) {}
+    return 'image/jpeg';
+  }
+
+  async function fetchImageData(url, timeoutMs = 12000) {
+    const res = await http({ url, headers: { 'User-Agent': UA, 'Accept': 'image/*,*/*' }, responseType: 'blob', readTimeout: timeoutMs });
+    if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status);
+    if (typeof res.data !== 'string' || !res.data) throw new Error('Not an image');
+    const b64 = stripDataUrl(res.data);
+    if (b64.length > 17 * 1024 * 1024) throw new Error('Image too large');
+    const h = res.headers || {};
+    const ct = String(h['Content-Type'] || h['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const type = ct.startsWith('image/') ? ct : sniffImageType(b64);
+    return 'data:' + type + ';base64,' + b64;
+  }
+
+  /* ---------- title search (IMDb suggestions) ---------- */
+
+  async function imdbRaw(q) {
+    const url = 'https://v3.sg.media-imdb.com/suggestion/x/' + encodeURIComponent(q) + '.json?includeVideos=0';
+    const data = await fetchJson(url);
+    const out = [];
+    for (const it of (data && data.d) || []) {
+      if (!it.id || !String(it.id).startsWith('tt') || !it.l) continue;
+      const kind = TYPE_LABELS[it.qid];
+      if (!kind) continue;
+      out.push({ id: it.id, t: it.l, y: it.y || '', kind, img: (it.i && it.i.imageUrl) || '' });
+    }
+    return out;
+  }
+
+  const searchCache = new Map();
+
+  const NUM_WORDS = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
+
+  async function searchTitles(q) {
+    const key = q.toLowerCase();
+    if (searchCache.has(key)) return searchCache.get(key);
+    let results = await imdbRaw(q);
+    if (!results.length) {
+      const digits = q.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi, w => NUM_WORDS[w.toLowerCase()]);
+      if (digits !== q) results = await imdbRaw(digits);
+    }
+    if (!results.length) {
+      const words = q.split(/\s+/);
+      if (words.length > 2) results = await imdbRaw(words.slice(0, 2).join(' '));
+    }
+    results = results.slice(0, 8);
+    searchCache.set(key, results);
+    if (searchCache.size > 300) searchCache.delete(searchCache.keys().next().value);
+    return results;
+  }
+
+  /* ---------- image search: posters + stills ---------- */
+
+  async function imdbImages(q) {
+    const raw = await imdbRaw(q);
+    return raw.filter(r => r.img).slice(0, 6).map(r => ({
+      url: r.img,
+      label: r.t + (r.y ? ' (' + r.y + ')' : '') + ' · ' + r.kind,
+      kind: 'poster',
+    }));
+  }
+
+  const LB_HEADERS = { 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://letterboxd.com/' };
+
+  async function letterboxdImages(q) {
+    const enc = encodeURIComponent(q);
+    const html = await fetchText('https://letterboxd.com/s/search/films/' + enc + '/', {
+      ...LB_HEADERS,
+      'Referer': 'https://letterboxd.com/search/films/' + enc + '/',
+      'X-Requested-With': 'XMLHttpRequest',
+    }, 10000);
+    const films = [];
+    const re = /data-item-name="([^"]+)"\s+data-item-slug="([^"]+)"/g;
+    let m;
+    while ((m = re.exec(html)) && films.length < 2) {
+      if (/^[a-z0-9-]+$/i.test(m[2])) films.push({ name: unescapeHtml(m[1]), slug: m[2] });
+    }
+    const pages = await Promise.all(films.map(async f => {
+      try {
+        const page = await fetchText('https://letterboxd.com/film/' + f.slug + '/', LB_HEADERS, 10000);
+        const out = [];
+        const po = page.match(/https:\/\/a\.ltrbxd\.com\/resized\/film-poster\/[^"'\s]+?\.jpg\?v=[a-z0-9]+/i);
+        const bd = page.match(/data-backdrop2x="(https:\/\/a\.ltrbxd\.com\/[^"]+)"/) || page.match(/data-backdrop="(https:\/\/a\.ltrbxd\.com\/[^"]+)"/);
+        if (po) out.push({ url: unescapeHtml(po[0]), label: f.name + ' · Letterboxd', kind: 'poster' });
+        if (bd) out.push({ url: unescapeHtml(bd[1]), label: f.name + ' · backdrop', kind: 'still' });
+        return out;
+      } catch (e) {
+        return [];
+      }
+    }));
+    return pages.flat();
+  }
+
+  async function tvmazeImages(q) {
+    const data = await fetchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q));
+    const shows = (data || []).map(x => x.show).filter(Boolean);
+    const items = [];
+    const add = (url, label, kind) => {
+      if (!url || items.some(i => i.url === url)) return false;
+      items.push({ url, label, kind });
+      return true;
+    };
+    const yr = s => (s.premiered ? ' (' + s.premiered.slice(0, 4) + ')' : '');
+    for (const s of shows.slice(0, 4)) {
+      if (s.image && s.image.original) add(s.image.original, s.name + yr(s) + ' · TVMaze', 'poster');
+    }
+    const top = shows[0];
+    if (top) {
+      try {
+        const imgs = await fetchJson('https://api.tvmaze.com/shows/' + top.id + '/images');
+        let pc = 0, sc = 0;
+        for (const im of imgs || []) {
+          const u = im.resolutions && im.resolutions.original && im.resolutions.original.url;
+          if (!u) continue;
+          if (im.type === 'poster' && pc < 4) {
+            if (add(u, top.name + yr(top) + ' · TVMaze poster', 'poster')) pc++;
+          } else if (im.type === 'background' && sc < 6) {
+            if (add(u, top.name + yr(top) + ' · TVMaze still', 'still')) sc++;
+          }
+        }
+      } catch (e) {}
+    }
+    return items;
+  }
+
+  async function itunesImages(q) {
+    const data = await fetchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=25&country=US');
+    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const items = [];
+    const seen = new Set();
+    for (const m of (data && data.results) || []) {
+      if (m.kind !== 'feature-movie' || !m.artworkUrl100) continue;
+      const name = String(m.trackName || '').replace(/\s*\(\d{4}\)\s*$/, '');
+      const lname = name.toLowerCase();
+      if (!tokens.every(tk => lname.includes(tk))) continue;
+      const url = m.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
+      if (seen.has(url)) continue;
+      seen.add(url);
+      items.push({ url, label: name + ' (' + (m.releaseDate || '').slice(0, 4) + ') · iTunes', kind: 'poster' });
+      if (items.length >= 6) break;
+    }
+    return items;
+  }
+
+  async function tmdbImages(q, key) {
+    const base = 'https://api.themoviedb.org/3';
+    const k = encodeURIComponent(key);
+    const search = await fetchJson(base + '/search/multi?api_key=' + k + '&include_adult=false&query=' + encodeURIComponent(q));
+    const results = ((search && search.results) || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv');
+    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const nameOf = r => String(r.title || r.name || '').toLowerCase();
+    const pick = results.find(r => tokens.every(t => nameOf(r).includes(t))) || results[0];
+    if (!pick) return [];
+    const type = pick.media_type === 'tv' ? 'tv' : 'movie';
+    const title = pick.title || pick.name || q;
+    const year = String(pick.release_date || pick.first_air_date || '').slice(0, 4);
+    const orig = pick.original_language || '';
+    const label = title + (year ? ' (' + year + ')' : '');
+    const imgs = await fetchJson(base + '/' + type + '/' + pick.id + '/images?api_key=' + k);
+    const items = [];
+    const nullLang = iso => iso === null || iso === undefined || iso === 'xx';
+    const posterRank = p => (nullLang(p.iso_639_1) ? 0 : p.iso_639_1 === orig ? 1 : p.iso_639_1 === 'en' ? 2 : 3);
+    const backRank = b => (nullLang(b.iso_639_1) ? 0 : 1);
+    const posters = (imgs.posters || []).filter(p => p.file_path).sort((a, b) => posterRank(a) - posterRank(b));
+    const backs = (imgs.backdrops || []).filter(b => b.file_path).sort((a, b) => backRank(a) - backRank(b));
+    posters.slice(0, 8).forEach(p => items.push({ url: 'https://image.tmdb.org/t/p/w500' + p.file_path, label: label + ' · TMDB poster', kind: 'poster' }));
+    backs.slice(0, 10).forEach(b => items.push({ url: 'https://image.tmdb.org/t/p/w1280' + b.file_path, label: label + ' · TMDB still', kind: 'still' }));
+    return items;
+  }
+
+  async function shotCafeImages(q) {
+    const search = async term => {
+      const txt = await fetchText('https://shot.cafe/server.php?z=movies&q=' + encodeURIComponent(term), { 'Referer': 'https://shot.cafe/', 'Accept': 'application/json' });
+      const data = JSON.parse(txt);
+      return Array.isArray(data) ? data : [];
+    };
+    let list = await search(q);
+    if (!list.length) {
+      const words = q.split(/\s+/).filter(w => w.length >= 4);
+      if (words.length > 1) list = await search(words[0]);
+    }
+    const hit = matchTitle(list.filter(x => x && x.pslug && /^[a-z0-9-]+$/i.test(x.pslug)), q, x => x.title);
+    if (!hit) return [];
+    const html = await fetchText('https://shot.cafe/results.php?j=1&tz=movie&movie=' + hit.pslug + '&page=1', {
+      'Referer': 'https://shot.cafe/movie/' + hit.pslug, 'Accept': 'text/html,application/xhtml+xml',
+    });
+    const urls = [];
+    const re = /data-img-img="(\/images\/o\/[^"]+)"/g;
+    let m;
+    while ((m = re.exec(html)) && urls.length < 40) urls.push('https://shot.cafe' + m[1]);
+    const label = hit.title + (hit.year ? ' (' + hit.year + ')' : '');
+    return spread(urls, 10).map(url => ({ url, label: label + ' · Shot.Cafe', kind: 'still' }));
+  }
+
+  const fgCache = new Map();
+
+  async function filmGrabImages(q) {
+    const ck = q.toLowerCase();
+    if (fgCache.has(ck)) return fgCache.get(ck);
+    const items = await serialize('filmgrab', 1200, async () => {
+      const posts = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts?search=' + encodeURIComponent(q) + '&per_page=8&_fields=id,title');
+      const hit = matchTitle((Array.isArray(posts) ? posts : []).filter(p => p && p.id), q, p => p.title && p.title.rendered);
+      if (!hit) return [];
+      await sleep(1100);
+      const post = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts/' + hit.id + '?_fields=content');
+      const html = (post && post.content && post.content.rendered) || '';
+      const urls = [];
+      const re = /https?:\/\/film-grab\.com\/wp-content\/uploads\/photo-gallery\/(?!thumb\/)[^"'\s)<>]+\.(?:jpe?g|png|webp)/gi;
+      let m;
+      while ((m = re.exec(html))) {
+        if (!urls.includes(m[0])) urls.push(m[0]);
+      }
+      const label = unescapeHtml(hit.title.rendered || q);
+      return spread(urls, 12).map(url => ({ url, label: label + ' · FilmGrab', kind: 'still' }));
+    });
+    if (items.length) {
+      fgCache.set(ck, items);
+      if (fgCache.size > 80) fgCache.delete(fgCache.keys().next().value);
+    }
+    return items;
+  }
+
+  async function movieScreencapsImages(q) {
+    return serialize('mscreencaps', 1500, async () => {
+      const data = await fetchJson('https://movie-screencaps.com/wp-json/wp/v2/search?search=' + encodeURIComponent(q) + '&per_page=10&_fields=title,url');
+      const list = (Array.isArray(data) ? data : []).filter(x => x && /^https:\/\/movie-screencaps\.com\/[a-z0-9-]+\/$/.test(x.url || ''));
+      const hit = matchTitle(list, q, x => x.title);
+      if (!hit) return [];
+      await sleep(1300);
+      const html = await fetchText(hit.url, { 'Accept': 'text/html,application/xhtml+xml' });
+      if (/<title>\s*Bot Verification/i.test(html.slice(0, 1500))) throw new Error('rate limited (bot check) — try again in a minute');
+      const urls = [];
+      const re = /href="(https:\/\/i0\.wp\.com\/imgs\.screencaps\.us\/[^"?]+\.(?:jpe?g|png))(?:\?[^"]*)?"/gi;
+      let m;
+      while ((m = re.exec(html))) {
+        if (!urls.includes(m[1])) urls.push(m[1]);
+      }
+      const label = unescapeHtml(hit.title || q);
+      return spread(urls, 8).map(url => ({ url: url + '?ssl=1', label: label + ' · Movie Screencaps', kind: 'still' }));
+    });
+  }
+
+  async function fanartImages(q, key) {
+    const titles = await searchTitles(q).catch(() => []);
+    const hit = matchTitle(titles, q, t => t.t);
+    if (!hit || !/^tt\d+$/.test(hit.id || '')) return [];
+    const isTv = hit.kind !== 'Film';
+    const data = await fetchJson('https://webservice.fanart.tv/v3/' + (isTv ? 'tv' : 'movies') + '/' + hit.id + '?api_key=' + encodeURIComponent(key));
+    const label = hit.t + (hit.y ? ' (' + hit.y + ')' : '');
+    const items = [];
+    const add = (arr, kind, tag, max) => {
+      const sorted = (Array.isArray(arr) ? arr : []).filter(x => x && x.url)
+        .sort((a, b) => Number(b.likes || 0) - Number(a.likes || 0));
+      let n = 0;
+      for (const x of sorted) {
+        if (n >= max) break;
+        if (items.some(i => i.url === x.url)) continue;
+        items.push({ url: x.url, label: label + ' · Fanart.tv ' + tag, kind });
+        n++;
+      }
+    };
+    add(isTv ? data.showbackground : data.moviebackground, 'still', 'backdrop', 4);
+    add(isTv ? data.tvthumb : data.moviethumb, 'still', 'thumb', 2);
+    add(isTv ? data.tvposter : data.movieposter, 'poster', 'poster', 4);
+    return items;
+  }
+
+  let progressCb = null;
+
+  async function searchImages(q, tmdbKey, fanartKey, reqId) {
+    q = String(q || '').trim();
+    if (q.length < 2) return { ok: false, items: [], errors: [], error: 'Type a title to search' };
+    const key = String(tmdbKey || '').trim();
+    const fKey = String(fanartKey || '').trim();
+    const jobs = [
+      ['IMDb', () => imdbImages(q)],
+      ['Letterboxd', () => letterboxdImages(q)],
+      ['TVMaze', () => tvmazeImages(q)],
+      ['iTunes', () => itunesImages(q)],
+      ['Shot.Cafe', () => shotCafeImages(q)],
+      ['FilmGrab', () => filmGrabImages(q)],
+      ['Movie Screencaps', () => movieScreencapsImages(q)],
+    ];
+    if (key) jobs.push(['TMDB', () => tmdbImages(q, key)]);
+    if (fKey) jobs.push(['Fanart.tv', () => fanartImages(q, fKey)]);
+    const errors = [];
+    const queue = [];
+    const got = [];
+    let seq = 0, pending = jobs.length, active = 0, finished = false, resolveAll, emitTimer = null;
+    const allDone = new Promise(r => { resolveAll = r; });
+    const sendItems = () => got.filter(t => t.data).sort((a, b) => a.seq - b.seq)
+      .map(t => ({ source: t.source, kind: t.kind, label: t.label, data: t.data }));
+    const emitLater = () => {
+      if (emitTimer || finished || !progressCb) return;
+      emitTimer = setTimeout(() => {
+        emitTimer = null;
+        if (finished || !progressCb) return;
+        try { progressCb({ reqId, items: sendItems(), errors: errors.slice() }); } catch (e) {}
+      }, 400);
+    };
+    // Images start downloading as soon as their source's list arrives, so slow lookups overlap with downloads.
+    const pump = () => {
+      if (finished) return;
+      while (active < 8 && queue.length) {
+        const task = queue.shift();
+        active++;
+        fetchImageData(task.url, 12000).then(data => {
+          task.data = data;
+        }).catch(() => {
+          task.data = null;
+        }).then(() => {
+          got.push(task);
+          active--;
+          pump();
+          emitLater();
+        });
+      }
+      if (pending === 0 && active === 0 && queue.length === 0) {
+        finished = true;
+        if (emitTimer) { clearTimeout(emitTimer); emitTimer = null; }
+        resolveAll();
+      }
+    };
+    for (const [source, fn] of jobs) {
+      Promise.resolve().then(fn).then(list => {
+        for (const it of (list || []).slice(0, 20)) queue.push({ seq: seq++, source, kind: it.kind, label: it.label, url: it.url });
+        pending--;
+        pump();
+      }).catch(err => {
+        errors.push({ source, message: err.message || String(err) });
+        pending--;
+        pump();
+      });
+    }
+    await Promise.race([allDone, sleep(45000)]);
+    finished = true;
+    if (emitTimer) { clearTimeout(emitTimer); emitTimer = null; }
+    const items = sendItems();
+    return { ok: items.length > 0, items, errors };
+  }
+
+  /* ---------- saving images ---------- */
+
+  async function saveFiles(files) {
+    const FS = Plugins.Filesystem;
+    if (!FS) return { ok: false, error: 'Storage unavailable' };
+    const b64Of = f => stripDataUrl(f.data);
+    const targets = [
+      ['EXTERNAL_STORAGE', 'Download/FilmStoryMaker/', 'Downloads/FilmStoryMaker'],
+      ['DOCUMENTS', 'FilmStoryMaker/', 'Documents/FilmStoryMaker'],
+    ];
+    for (const [directory, prefix, label] of targets) {
+      try {
+        for (const f of files) {
+          await FS.writeFile({ path: prefix + f.name, data: b64Of(f), directory, recursive: true });
+        }
+        return { ok: true, count: files.length, dir: label, message: `Saved ${files.length} image${files.length > 1 ? 's' : ''} to ${label}` };
+      } catch (e) {}
+    }
+    try {
+      const uris = [];
+      for (const f of files) {
+        await FS.writeFile({ path: f.name, data: b64Of(f), directory: 'CACHE' });
+        const u = await FS.getUri({ path: f.name, directory: 'CACHE' });
+        uris.push(u.uri);
+      }
+      const SH = Plugins.Share;
+      if (SH) await SH.share({ title: 'Film Story Maker', dialogTitle: 'Save or share your images', files: uris });
+      return { ok: true, count: files.length, dir: 'your apps', message: 'Choose where to save your images' };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+
+  window.filmApp = {
+    saveFiles,
+    searchTitles: async q => {
+      q = String(q || '').trim();
+      if (q.length < 2) return { ok: true, results: [] };
+      try {
+        return { ok: true, results: await searchTitles(q) };
+      } catch (err) {
+        return { ok: false, error: err.message, results: [] };
+      }
+    },
+    fetchImage: async url => {
+      try {
+        const u = new URL(String(url));
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Only http(s) URLs');
+        return { ok: true, data: await fetchImageData(u.toString(), 15000) };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
+    searchImages,
+    onImagesProgress: cb => { progressCb = cb; },
+  };
+})();

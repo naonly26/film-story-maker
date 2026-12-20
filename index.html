@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
 <title>Film Story Maker</title>
 <style>
   * { box-sizing: border-box; }
@@ -198,12 +201,31 @@
   }
   .pi-actions button:hover { border-color: #00e054; color: #fff; }
   .poster-note { font-size: 13px; color: #8b97a3; padding: 8px 2px; }
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    main {
+      order: 1; flex: 1 1 auto; min-height: 0; gap: 8px;
+      padding: calc(8px + var(--safe-area-inset-top, 0px)) calc(10px + var(--safe-area-inset-right, 0px)) 8px calc(10px + var(--safe-area-inset-left, 0px));
+    }
+    aside {
+      order: 2; width: 100%; height: auto; max-height: 44vh; flex: none;
+      padding: 12px calc(12px + var(--safe-area-inset-right, 0px)) calc(14px + var(--safe-area-inset-bottom, 0px)) calc(12px + var(--safe-area-inset-left, 0px));
+      border-right: none; border-top: 1px solid #1f2730;
+    }
+    .hint { display: none; }
+    .fmt { padding: 10px 12px; }
+    .file { padding: 11px 12px; }
+    .modal { padding: 8px; }
+    .modal-box { max-height: 92vh; }
+    .poster-row { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+    #toast { bottom: calc(16px + var(--safe-area-inset-bottom, 0px)); max-width: 86vw; }
+  }
 </style>
 </head>
 <body>
 <aside>
   <h1>Film <span>Story Maker</span></h1>
-  <p class="hint">Pick a layout, drop stills on the preview, drag to move, scroll to zoom. Poster card: drag to move, scroll to resize.</p>
+  <p class="hint">Pick a layout, add stills on the preview, drag to move, scroll or pinch to zoom. Poster card: drag to move, scroll or pinch to resize.</p>
 
   <section>
     <h2>Layout</h2>
@@ -274,7 +296,7 @@
         <input type="text" id="tmdbKey" placeholder="Paste your TMDB API key (v3 auth)…" autocomplete="off" spellcheck="false">
         <button type="button" id="tmdbSave">Save</button>
       </div>
-      <div class="tmdb-hint" id="tmdbHint" hidden>Free key: themoviedb.org → Settings → API → API Key (v3 auth). Stored only on this PC.</div>
+      <div class="tmdb-hint" id="tmdbHint" hidden>Free key: themoviedb.org → Settings → API → API Key (v3 auth). Stored only on this device.</div>
     </div>
     <div class="tmdb-row">
       <button type="button" class="linkish" id="fanartToggle">Add a free Fanart.tv API key for HD 1080p backdrops &amp; posters</button>
@@ -282,7 +304,7 @@
         <input type="text" id="fanartKey" placeholder="Paste your Fanart.tv API key…" autocomplete="off" spellcheck="false">
         <button type="button" id="fanartSave">Save</button>
       </div>
-      <div class="tmdb-hint" id="fanartHint" hidden>Free key from fanart.tv (account → API keys). Stored only on this PC.</div>
+      <div class="tmdb-hint" id="fanartHint" hidden>Free key from fanart.tv (account → API keys). Stored only on this device.</div>
     </div>
     <div id="posterHeader" class="poster-view-head" hidden>
       <button type="button" id="posterBack">← All titles</button>
@@ -292,6 +314,7 @@
   </div>
 </div>
 <div id="toast"></div>
+<script src="bridge.js"></script>
 <script>
 const FORMATS = {
   story3: {
@@ -737,8 +760,38 @@ function slotAt(p) {
 }
 
 let drag = null;
+const touches = new Map();
+let pinch = null;
+
+function pinchTarget(p) {
+  const S = curSlide();
+  const b = S.poster ? posterBounds() : null;
+  if (b && inside(p, b) && poster.img) return { type: 'poster' };
+  const sl = slotAt(p);
+  if (sl && stills[sl.still]) return { type: 'still', idx: sl.still };
+  return null;
+}
+
+function pinchInfo() {
+  const [a, b] = [...touches.values()];
+  const r = view.getBoundingClientRect();
+  return {
+    dist: Math.hypot(a.x - b.x, a.y - b.y),
+    x: ((a.x + b.x) / 2 - r.left) * view.width / r.width,
+    y: ((a.y + b.y) / 2 - r.top) * view.height / r.height,
+  };
+}
 
 view.addEventListener('pointerdown', e => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) {
+    drag = null;
+    const mid = pinchInfo();
+    const tg = pinchTarget(mid);
+    pinch = tg ? { ...tg, ...mid, zoom: tg.type === 'still' ? stills[tg.idx].zoom : poster.w } : null;
+    return;
+  }
+  if (touches.size > 2) return;
   const p = toCanvas(e);
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
@@ -759,6 +812,31 @@ view.addEventListener('pointerdown', e => {
 });
 
 view.addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) {
+    const mid = pinchInfo();
+    const k = Math.max(0.2, Math.min(5, mid.dist / Math.max(1, pinch.dist)));
+    if (pinch.type === 'poster') {
+      poster.cx += mid.x - pinch.x;
+      poster.cy += mid.y - pinch.y;
+      poster.w = Math.max(140, Math.min(760, pinch.zoom * k));
+      clampPoster();
+    } else {
+      const s = stills[pinch.idx];
+      if (s) {
+        const nz = Math.max(1, Math.min(4, pinch.zoom * k));
+        const ratio = nz / s.zoom;
+        s.cx = mid.x + (s.cx - mid.x) * ratio;
+        s.cy = mid.y + (s.cy - mid.y) * ratio;
+        s.zoom = nz;
+        clampStill(pinch.idx);
+      }
+    }
+    pinch.x = mid.x; pinch.y = mid.y; pinch.dist = mid.dist;
+    pinch.zoom = pinch.type === 'still' ? stills[pinch.idx].zoom : poster.w;
+    render();
+    return;
+  }
   const p = toCanvas(e);
   if (!drag) {
     const S = curSlide();
@@ -783,7 +861,11 @@ view.addEventListener('pointermove', e => {
   render();
 });
 
-function endDrag() {
+function endDrag(e) {
+  if (e && e.pointerId !== undefined) {
+    touches.delete(e.pointerId);
+    if (pinch && touches.size < 2) pinch = null;
+  }
   drag = null;
   view.style.cursor = 'default';
 }
@@ -1575,7 +1657,7 @@ async function exportAll() {
   if (window.filmApp) {
     try {
       const res = await window.filmApp.saveFiles(files);
-      if (res && res.ok) toast(`Saved ${res.count} image${res.count > 1 ? 's' : ''} to ${res.dir}`);
+      if (res && res.ok) toast(res.message || `Saved ${res.count} image${res.count > 1 ? 's' : ''} to ${res.dir}`);
       else if (res && res.error) toast('Save failed: ' + res.error, true);
     } catch (err) {
       toast('Save failed: ' + err.message, true);

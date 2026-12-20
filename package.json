@@ -4,5 +4,15 @@
   "version": "1.0.0",
   "description": "Make Instagram Story grids, carousels and posts from film stills and a Letterboxd-style poster card.",
   "main": "main.js",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
 }

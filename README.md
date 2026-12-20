@@ -1,6 +1,6 @@
 # Film Story Maker
 
-A small Windows desktop app (Electron) for turning film and series stills into
+A small app (Windows desktop via Electron, plus Android via Capacitor) for turning film and series stills into
 social-ready images: Instagram Story grids, 4:5 posts, carousels, X header
 banners, landscape thumbnails, 2:3 pins and A4 posters — with a
 Letterboxd-style poster card (poster, title, star rating) laid over the layout.
@@ -22,8 +22,10 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
 - `index.html` — the whole UI and canvas editor
 - `main.js` — Electron main process: window, file saving, title search and online image search
 - `preload.js` — context bridge for the IPC calls
-- `package.json` — app metadata for Electron
-- `icon.ico` — app icon
+- `bridge.js` — Android app bridge: same online search and saving, using Capacitor's native HTTP, filesystem and share sheet
+- `capacitor.config.json`, `android/`, `assets/` — Android app project (Capacitor) and its icon/splash sources
+- `package.json` — app metadata for Electron and Capacitor
+- `icon.ico` — Windows app icon
 
 ## Running from source
 
@@ -33,6 +35,18 @@ Requires Node.js and Electron:
 npm install --save-dev electron
 npx electron .
 ```
+
+## Android app
+
+The Android version reuses `index.html` inside a Capacitor WebView and is built
+in the cloud by GitHub Actions (`.github/workflows/android.yml`) — no Android
+Studio needed.
+
+- **Install:** open the latest release on your phone (Releases → `FilmStoryMaker-android.apk`), download it and tap it. Allow "install unknown apps" for your browser when asked. To update, install the newer APK over the old one.
+- **Builds:** every push to `main` builds a debug APK; the APK is attached as a downloadable artifact on the workflow run (Artifacts expire, Releases do not).
+- **New version:** push a tag like `v1.0.1` to publish a new Release with the APK attached.
+- **Saving images:** "Download" saves to `Downloads/FilmStoryMaker` on the phone (or opens the Android share sheet if the phone blocks that folder).
+- **Building locally (optional):** needs Node.js, JDK 21 and the Android SDK: `npm install`, copy `index.html` and `bridge.js` into `www/`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
 
 ## Credits and disclaimer
 
