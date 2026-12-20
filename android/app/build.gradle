@@ -29,7 +29,7 @@ android {
                 storeFile file('debug.keystore')
                 storePassword 'android'
                 keyAlias 'androiddebugkey'
-                storeKeyPassword 'android'
+                keyPassword 'android'
             }
         }
     }
