@@ -28,7 +28,7 @@ android {
             if (file('debug.keystore').exists()) {
                 storeFile file('debug.keystore')
                 storePassword 'android'
-                storeKeyAlias 'androiddebugkey'
+                keyAlias 'androiddebugkey'
                 storeKeyPassword 'android'
             }
         }

@@ -53,11 +53,6 @@ jobs:
             keytool -genkeypair -keystore android/app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: debug-keystore
-          path: android/app/debug.keystore
-
       - name: Build debug APK
         run: |
           chmod +x android/gradlew
