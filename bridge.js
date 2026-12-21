@@ -472,8 +472,90 @@
     }
   }
 
+  /* ---------- self-update (GitHub Releases) ---------- */
+
+  const REPO = 'naonly26/film-story-maker';
+
+  function newerVersion(a, b) {
+    const x = String(a || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const y = String(b || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      const d = (x[i] || 0) - (y[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+
+  async function getAppVersion() {
+    const P = Plugins.AppUpdater;
+    if (P && P.getVersion) {
+      try {
+        const r = await P.getVersion();
+        if (r && r.versionName) return String(r.versionName);
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  async function checkForUpdate() {
+    try {
+      const res = await http({ url: `https://api.github.com/repos/${REPO}/releases/latest`, headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' }, readTimeout: 12000 });
+      if (res.status !== 200) return { ok: false, error: 'HTTP ' + res.status };
+      let j = res.data;
+      if (typeof j === 'string') j = JSON.parse(j);
+      const latest = String(j.tag_name || '').replace(/^v/i, '');
+      const current = await getAppVersion();
+      const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name || ''));
+      return {
+        ok: true,
+        current,
+        latest,
+        hasUpdate: !!apk && !!current && newerVersion(latest, current),
+        apkUrl: apk ? apk.browser_download_url : '',
+        size: apk ? apk.size : 0,
+      };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  }
+
+  async function launchInstaller() {
+    const uri = (await Plugins.Filesystem.getUri({ path: 'fsm-update.apk', directory: 'CACHE' })).uri;
+    const r = await Plugins.AppUpdater.install({ uri });
+    if (r && r.needPermission) return { ok: false, needPermission: true };
+    return { ok: true };
+  }
+
+  async function downloadUpdate(url, version) {
+    try {
+      if (!Plugins.AppUpdater || !Plugins.AppUpdater.install) return { ok: false, error: 'Updater not available' };
+      if (!Plugins.Filesystem) return { ok: false, error: 'Storage unavailable' };
+      const res = await Http.request({ method: 'GET', url, responseType: 'blob', connectTimeout: 15000, readTimeout: 180000, headers: { 'User-Agent': UA } });
+      if (res.status !== 200) return { ok: false, error: 'Download failed (HTTP ' + res.status + ')' };
+      const b64 = stripDataUrl(String(res.data || ''));
+      if (b64.length < 10000) return { ok: false, error: 'Download was empty' };
+      await Plugins.Filesystem.writeFile({ path: 'fsm-update.apk', data: b64, directory: 'CACHE' });
+      const out = await launchInstaller();
+      return out.ok ? { ok: true, version: version || '' } : out;
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  }
+
+  async function installDownloaded() {
+    try {
+      if (!Plugins.AppUpdater || !Plugins.AppUpdater.install) return { ok: false, error: 'Updater not available' };
+      return await launchInstaller();
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  }
+
   window.filmApp = {
     saveFiles,
+    checkForUpdate,
+    downloadUpdate,
+    installDownloaded,
     searchTitles: async q => {
       q = String(q || '').trim();
       if (q.length < 2) return { ok: true, results: [] };

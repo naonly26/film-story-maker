@@ -11,10 +11,10 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
   - Instagram: Story 3-grid, Story 2 rows, Story 3 columns, Story mosaic, Post 4:5 3-grid, Post 1:1, Carousel 4:5 (cover + 3 stills)
   - More sizes: Post 1:1 3-grid, Landscape 16:9 (YouTube / X post), X header banner 1500×500, Banner 1200×630, Poster 2:3 (Pinterest), Poster A4
 - **Stills**: upload or drag-and-drop up to 3 stills; drag to move, scroll to zoom, drop anywhere on a slot
-- **Poster card**: upload a poster, type the film/series title, set the rating; drag to move, scroll to resize; optional plain "card style" toggle
+- **Poster card**: upload a poster, type the film/series title, set the rating; drag to move, scroll to resize; optional plain "card style" toggle; optional "Silhouette backdrop" toggle that frames the layout in the poster's dominant colour with a giant tilted poster silhouette behind it
 - **Title search**: live suggestions for films, series and mini-series in any language (IMDb suggestions; TVMaze + iTunes fallback in the browser)
 - **Auto poster**: picking a title from the suggestions automatically downloads its poster
-- **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image to use it as the poster card or as Still 1–3. API keys are stored only on your PC
+- **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image, then choose Poster or Still 1–3 — the window stays open so you can pick as many as you like before pressing Close. API keys are stored only on this device
 - **Export**: JPG or PNG at full canvas resolution; carousels export every slide
 
 ## Files
@@ -42,9 +42,10 @@ The Android version reuses `index.html` inside a Capacitor WebView and is built
 in the cloud by GitHub Actions (`.github/workflows/android.yml`) — no Android
 Studio needed.
 
-- **Install:** open the latest release on your phone (Releases → `FilmStoryMaker-android.apk`), download it and tap it. Allow "install unknown apps" for your browser when asked. To update, install the newer APK over the old one.
+- **Install:** open the latest release on your phone (Releases → `FilmStoryMaker-android.apk`), download it and tap it. Allow "install unknown apps" for your browser when asked.
+- **Auto update:** the app checks the latest GitHub Release on launch (and via Export → "Check for updates"). When a newer version is out, a bar appears under the tabs — tap **Install** and the app downloads the APK and opens the Android installer itself. The first time, Android asks you to allow "Install unknown apps" for Film Story Maker; tap Continue afterwards. (Versions before 1.2.0 don't have this, so the 1.2.0 APK has to be installed manually once.)
 - **Builds:** every push to `main` builds a debug APK; the APK is attached as a downloadable artifact on the workflow run (Artifacts expire, Releases do not).
-- **New version:** push a tag like `v1.0.1` to publish a new Release with the APK attached.
+- **New version:** bump `versionCode`/`versionName` in `android/app/build.gradle`, then push a tag like `v1.2.0` to publish a new Release with the APK attached (the update feed is GitHub's latest-release endpoint, so the newest tag is what phones pick up).
 - **Saving images:** "Download" saves to `Downloads/FilmStoryMaker` on the phone (or opens the Android share sheet if the phone blocks that folder).
 - **Building locally (optional):** needs Node.js, JDK 21 and the Android SDK: `npm install`, copy `index.html` and `bridge.js` into `www/`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
 
