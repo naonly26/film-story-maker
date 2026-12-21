@@ -556,7 +556,7 @@ function createWindow() {
     height: 880,
     minWidth: 1024,
     minHeight: 680,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#0B0C0E',
     autoHideMenuBar: true,
     show: !smokePath,
     icon: path.join(__dirname, 'icon.ico'),
