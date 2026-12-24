@@ -16,6 +16,9 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
 - **Auto poster**: picking a title from the suggestions automatically downloads its poster
 - **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image, then choose Poster or Still 1–3 — the window stays open so you can pick as many as you like before pressing Close. API keys are stored only on this device
 - **Export**: JPG or PNG at full canvas resolution; carousels export every slide
+- **Share / Copy button**: next to the format picker in the bottom dock — on Android it opens the share sheet with the current slide (pick Instagram or any other app); on Windows it copies the slide to the clipboard so you can paste it anywhere
+- **Story safe-zone guide**: toggle (Layout tab, story formats only) that shades the top and bottom bands Instagram's story UI covers, so you can keep the poster card clear of them. Preview only — never exported
+- **Caption helper**: auto-writes a caption (title, rating, hashtags) that follows the title/rating as you change them; edit it by hand and it stops touching it; "New hashtags" shuffles the set; "Copy caption" copies it to the clipboard
 
 ## Files
 
@@ -46,7 +49,7 @@ Studio needed.
 - **Auto update:** the app checks the latest GitHub Release on launch (and via Export → "Check for updates"). When a newer version is out, a bar appears under the tabs — tap **Install** and the app downloads the APK and opens the Android installer itself. The first time, Android asks you to allow "Install unknown apps" for Film Story Maker; tap Continue afterwards. (Versions before 1.2.0 don't have this, so the 1.2.0 APK has to be installed manually once.)
 - **Builds:** every push to `main` builds a debug APK; the APK is attached as a downloadable artifact on the workflow run (Artifacts expire, Releases do not).
 - **New version:** bump `versionCode`/`versionName` in `android/app/build.gradle`, then push a tag like `v1.2.0` to publish a new Release with the APK attached (the update feed is GitHub's latest-release endpoint, so the newest tag is what phones pick up).
-- **Saving images:** "Download" saves to `Downloads/FilmStoryMaker` on the phone (or opens the Android share sheet if the phone blocks that folder).
+- **Saving images:** "Download" saves to `Downloads/FilmStoryMaker` on the phone (or opens the Android share sheet if the phone blocks that folder). "Share" in the dock sends the current slide straight to the Android share sheet.
 - **Building locally (optional):** needs Node.js, JDK 21 and the Android SDK: `npm install`, copy `index.html` and `bridge.js` into `www/`, `npx cap sync android`, then `cd android && ./gradlew assembleDebug`.
 
 ## Credits and disclaimer

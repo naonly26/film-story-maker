@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -621,6 +621,28 @@ ipcMain.handle('save-files', async (event, files) => {
       fs.writeFileSync(path.join(dir, path.basename(f.name)), Buffer.from(base64, 'base64'));
     }
     return { ok: true, dir, count: files.length };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('copy-image', async (event, dataUrl) => {
+  try {
+    const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
+    if (!m) return { ok: false, error: 'Nothing to copy' };
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length) return { ok: false, error: 'Nothing to copy' };
+    await clipboard.write([new ClipboardItem({ [m[1]]: new Blob([buf], { type: m[1] }) })]);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('copy-text', async (event, text) => {
+  try {
+    await clipboard.write([new ClipboardItem({ 'text/plain': String(text == null ? '' : text) })]);
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };
   }

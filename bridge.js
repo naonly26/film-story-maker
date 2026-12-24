@@ -551,8 +551,58 @@
     }
   }
 
+  /* ---------- share / clipboard ---------- */
+
+  async function shareImage(files, text) {
+    const FS = Plugins.Filesystem;
+    const SH = Plugins.Share;
+    if (!FS || !SH) return { ok: false, error: 'Sharing unavailable' };
+    try {
+      const uris = [];
+      for (const f of files) {
+        await FS.writeFile({ path: f.name, data: stripDataUrl(f.data), directory: 'CACHE' });
+        const u = await FS.getUri({ path: f.name, directory: 'CACHE' });
+        uris.push(u.uri);
+      }
+      const opts = { title: 'Film Story Maker', dialogTitle: 'Share to…', files: uris };
+      if (text) opts.text = text;
+      await SH.share(opts);
+      return { ok: true };
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (/cancel/i.test(msg)) return { ok: false, canceled: true };
+      return { ok: false, error: msg };
+    }
+  }
+
+  async function copyText(text) {
+    const s = String(text == null ? '' : text);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(s);
+        return { ok: true };
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = s;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok ? { ok: true } : { ok: false, error: 'Copy not supported' };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+
   window.filmApp = {
     saveFiles,
+    shareImage,
+    copyText,
     checkForUpdate,
     downloadUpdate,
     installDownloaded,

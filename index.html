@@ -131,6 +131,12 @@
     transition: border-color .15s, box-shadow .15s;
   }
   .field input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field textarea {
+    width: 100%; padding: 9px 11px; border-radius: 9px; font: inherit; font-size: 13px; line-height: 1.5;
+    resize: vertical; min-height: 88px; background: #101316; color: var(--text);
+    border: 1px solid var(--line); outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   select option { background: #101316; color: var(--text); }
   .combo { position: relative; }
   .suggest {
@@ -153,12 +159,16 @@
   .row .field { flex: 1; }
   .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-2); cursor: pointer; }
   .check input { accent-color: var(--accent); width: 15px; height: 15px; }
+  #safeZoneWrap { display: flex; flex-direction: column; gap: 6px; }
+  #safeZoneWrap[hidden] { display: none; }
   .dock {
     flex: none; display: flex; gap: 8px; padding: 12px 18px 16px;
     border-top: 1px solid var(--line); background: var(--bg-2);
   }
   .dock select { width: 82px; flex: none; }
   .dock button { flex: 1; }
+  .dock #shareBtn { flex: none; width: 62px; padding-left: 4px; padding-right: 4px; }
+  .dock button.primary .dl-sub { display: block; font-size: 10px; font-weight: 600; opacity: .78; margin-top: 1px; line-height: 1.2; }
   main {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 12px; padding: 16px 20px 18px; min-width: 0;
@@ -347,6 +357,12 @@
     <section data-panel="layout">
       <h2>Layout</h2>
       <div id="fmtList" class="fmts"></div>
+      <div id="safeZoneWrap" hidden>
+        <label class="check">
+          <input type="checkbox" id="safeZone"> Story safe-zone guide
+        </label>
+        <p class="note-line">Preview only: shades the top &amp; bottom bands the Instagram story UI covers.</p>
+      </div>
     </section>
 
     <section data-panel="stills">
@@ -383,6 +399,13 @@
     <section data-panel="export">
       <h2>Export</h2>
       <p class="note-line">JPG or PNG at full canvas resolution. Carousels export every slide as a separate image.</p>
+      <div class="field">Caption
+        <textarea id="caption" rows="4" placeholder="Write a caption for your post…" spellcheck="false"></textarea>
+      </div>
+      <div class="row">
+        <button class="mini" id="copyCaption" type="button" style="flex:1">Copy caption</button>
+        <button class="mini" id="shuffleTags" type="button" style="flex:1">New hashtags</button>
+      </div>
       <button class="mini" id="checkUpdates" type="button" hidden>Check for updates</button>
       <button class="ghost" id="clearAll" type="button">Clear all</button>
     </section>
@@ -392,6 +415,7 @@
       <option value="jpg">JPG</option>
       <option value="png">PNG</option>
     </select>
+    <button id="shareBtn" type="button" hidden>Copy</button>
     <button class="primary" id="download" type="button">Download</button>
   </div>
 </aside>
@@ -566,6 +590,10 @@ const els = {
   posterFile: document.getElementById('posterFile'),
   slideBar: document.getElementById('slideBar'),
   download: document.getElementById('download'),
+  shareBtn: document.getElementById('shareBtn'),
+  safeZone: document.getElementById('safeZone'),
+  safeZoneWrap: document.getElementById('safeZoneWrap'),
+  caption: document.getElementById('caption'),
   toast: document.getElementById('toast'),
 };
 const titleList = document.getElementById('titleList');
@@ -964,6 +992,33 @@ function buildSilhouette(F) {
   return cv;
 }
 
+function isStoryFmt(F) { return F.h / F.w >= 1.7; }
+
+function drawSafeZones(F) {
+  const top = Math.round(F.h * 250 / 1920);
+  const bottom = Math.round(F.h * 340 / 1920);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(11,12,14,.46)';
+  ctx.fillRect(0, 0, F.w, top);
+  ctx.fillRect(0, F.h - bottom, F.w, bottom);
+  ctx.strokeStyle = 'rgba(58,214,190,.75)';
+  ctx.lineWidth = Math.max(2, F.w * 0.004);
+  ctx.setLineDash([F.w * 0.02, F.w * 0.014]);
+  ctx.beginPath();
+  ctx.moveTo(0, top); ctx.lineTo(F.w, top);
+  ctx.moveTo(0, F.h - bottom); ctx.lineTo(F.w, F.h - bottom);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(241,238,232,.82)';
+  ctx.font = `600 ${Math.round(F.w * 0.032)}px system-ui, Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Story UI · hidden in the app', F.w / 2, top / 2);
+  ctx.fillText('Story UI · reply bar & stickers', F.w / 2, F.h - bottom / 2);
+  ctx.restore();
+}
+
 function render(guides = true) {
   const F = curFormat(), S = curSlide();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -982,8 +1037,10 @@ function render(guides = true) {
     ctx.lineWidth = 2;
     for (const sl of S.slots) ctx.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
     ctx.restore();
+    if (els.safeZone && els.safeZone.checked && isStoryFmt(F)) drawSafeZones(F);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  syncCaption();
 }
 
 function viewToCanvas(clientX, clientY) {
@@ -1783,7 +1840,11 @@ els.silhouette.addEventListener('change', render);
 
 function updateExportLabel() {
   const F = curFormat();
-  els.download.textContent = F.slides.length > 1 ? `Download ${F.slides.length} slides` : `Download ${F.w}×${F.h}`;
+  els.download.textContent = 'Download';
+  const sub = document.createElement('span');
+  sub.className = 'dl-sub';
+  sub.textContent = F.slides.length > 1 ? `${F.slides.length} slides` : `${F.w}×${F.h}`;
+  els.download.append(sub);
 }
 
 function buildSlideBar() {
@@ -1829,6 +1890,7 @@ function setFormat(key) {
   poster.w = F.posterDef.w;
   clampPoster();
   document.querySelectorAll('.fmt').forEach(b => b.classList.toggle('active', b.dataset.fmt === key));
+  els.safeZoneWrap.hidden = !isStoryFmt(F);
   buildSlideBar();
   updateExportLabel();
   fitView();
@@ -1918,6 +1980,112 @@ async function exportAll() {
 
 els.download.addEventListener('click', exportAll);
 
+/* ---------- share / copy the current slide ---------- */
+
+const shareMode = window.filmApp && window.filmApp.shareImage ? 'share'
+  : (window.filmApp && window.filmApp.copyImage ? 'copy' : '');
+if (shareMode) {
+  els.shareBtn.hidden = false;
+  els.shareBtn.textContent = shareMode === 'share' ? 'Share' : 'Copy';
+  els.shareBtn.title = shareMode === 'share'
+    ? 'Share this slide to Instagram or another app'
+    : 'Copy this slide to the clipboard';
+}
+
+async function shareCurrent() {
+  if (!shareMode) return;
+  const F = curFormat();
+  const ext = els.format.value;
+  const keep = slideIdx;
+  render(false);
+  let dataUrl, name;
+  if (shareMode === 'share') {
+    const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+    dataUrl = view.toDataURL(mime, 0.93);
+    name = `${fileBase(F, keep)}.${ext}`;
+  } else {
+    dataUrl = view.toDataURL('image/png');
+    name = `${fileBase(F, keep)}.png`;
+  }
+  render();
+  try {
+    if (shareMode === 'share') {
+      const cap = els.caption.value.trim();
+      const r = await window.filmApp.shareImage([{ name, data: dataUrl }], cap);
+      if (r && r.ok) toast('Pick Instagram (or another app) to share into');
+      else if (r && r.canceled) { /* share sheet dismissed */ }
+      else toast('Share failed: ' + ((r && r.error) || 'unknown error'), true);
+    } else {
+      const r = await window.filmApp.copyImage(dataUrl);
+      if (r && r.ok) toast('Image copied — paste it into Instagram or anywhere');
+      else toast('Copy failed: ' + ((r && r.error) || 'unknown error'), true);
+    }
+  } catch (err) {
+    toast((shareMode === 'share' ? 'Share' : 'Copy') + ' failed: ' + err.message, true);
+  }
+}
+els.shareBtn.addEventListener('click', shareCurrent);
+
+/* ---------- caption helper ---------- */
+
+const TAG_SETS = [
+  ['#film', '#cinema', '#movies', '#filmstills', '#letterboxd', '#cinephile', '#filmtok', '#moviereview'],
+  ['#film', '#movie', '#cinema', '#filmcommunity', '#letterboxd', '#moviebuff', '#filmscore', '#shotonfilm'],
+  ['#film', '#cinema', '#filmlover', '#moviescene', '#letterboxd', '#movieframes', '#cinephile', '#filmphotography'],
+  ['#film', '#movie', '#cinema', '#nowwatching', '#letterboxd', '#films', '#cinephile', '#moviegram'],
+];
+let captionSeed = 0, captionTouched = false;
+
+function captionTags() {
+  const tags = TAG_SETS[captionSeed % TAG_SETS.length].slice();
+  const slug = els.title.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+  if (slug.length >= 3 && slug.length <= 24) tags.push('#' + slug);
+  return tags.join(' ');
+}
+
+function buildCaption() {
+  const t = els.title.value.trim();
+  const r = parseFloat(els.rating.value);
+  let head = t || 'New post';
+  if (isFinite(r) && r > 0) head += ` ★ ${r}/5`;
+  return head + '\n\n' + captionTags();
+}
+
+function syncCaption() {
+  if (captionTouched) return;
+  const next = buildCaption();
+  if (els.caption.value !== next) els.caption.value = next;
+}
+
+async function copyText(text) {
+  if (window.filmApp && window.filmApp.copyText) {
+    try { const r = await window.filmApp.copyText(text); if (r && r.ok) return true; } catch (e) {}
+  }
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+
+els.caption.addEventListener('input', () => { captionTouched = true; });
+document.getElementById('shuffleTags').addEventListener('click', () => {
+  captionSeed++;
+  captionTouched = false;
+  syncCaption();
+});
+document.getElementById('copyCaption').addEventListener('click', async () => {
+  const text = els.caption.value.trim();
+  if (!text) { toast('Write a caption first', true); return; }
+  const ok = await copyText(text);
+  toast(ok ? 'Caption copied — paste it under your post' : 'Could not copy the caption', !ok);
+});
+els.safeZone.addEventListener('change', () => render());
+
 document.getElementById('removePoster').addEventListener('click', () => {
   posterSeq++;
   poster.img = null;
@@ -1941,6 +2109,8 @@ document.getElementById('clearAll').addEventListener('click', () => {
   setFileLabel(els.posterFile, 'empty', false);
   els.title.value = '';
   els.rating.value = '4.5';
+  captionSeed = 0;
+  captionTouched = false;
   render();
 });
 
