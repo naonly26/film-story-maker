@@ -183,6 +183,20 @@
   .preset-apply:hover { color: var(--accent); border-color: transparent; background: none; }
   .preset-del { border: none; background: none; border-radius: 0; padding: 4px 10px 4px 5px; font-size: 14px; font-weight: 400; line-height: 1; color: var(--muted); }
   .preset-del:hover { color: var(--danger); border-color: transparent; background: none; }
+  .clip-bar {
+    display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .clip-bar[hidden], #clipHint[hidden] { display: none; }
+  .clip-bar button { flex: none; min-width: 48px; padding: 5px 8px; font-size: 11.5px; border-radius: 8px; color: var(--text-2); }
+  .clip-bar button:hover { border-color: var(--accent-line); color: var(--text); }
+  .clip-bar input[type=range] { flex: 1; min-width: 0; height: 22px; accent-color: var(--accent); }
+  .clip-time { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .poster-item.is-clip .pi-thumb { position: relative; }
+  .poster-item.is-clip .pi-thumb::before {
+    content: '▶'; position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 2px 7px; border-radius: 999px;
+    background: rgba(0, 0, 0, .72); color: #fff; font-size: 9px; line-height: 1.4;
+  }
   .dock {
     flex: none; display: flex; gap: 8px; padding: 12px 18px 16px;
     border-top: 1px solid var(--line); background: var(--bg-2);
@@ -404,8 +418,12 @@
     <section data-panel="stills">
       <h2>Stills</h2>
       <label class="file"><span>Still 1 · top</span><input type="file" accept="image/*" data-slot="0"><em>empty</em></label>
+      <div class="clip-bar" data-clip="0" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <label class="file"><span>Still 2 · middle</span><input type="file" accept="image/*" data-slot="1"><em>empty</em></label>
+      <div class="clip-bar" data-clip="1" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <label class="file"><span>Still 3 · bottom</span><input type="file" accept="image/*" data-slot="2"><em>empty</em></label>
+      <div class="clip-bar" data-clip="2" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
+      <p class="note-line" id="clipHint" hidden>Clips loop in the preview. Tap a clip on the preview to pause or play it, or drag its slider to pick the exact frame — exports use the frame on screen.</p>
     </section>
 
     <section data-panel="poster">
@@ -741,8 +759,17 @@ function placeStill(k) {
   s.zoom = 1;
 }
 
+function releaseStill(k) {
+  const s = stills[k];
+  if (s && s.video) {
+    try { s.video.pause(); s.video.removeAttribute('src'); s.video.load(); } catch (e) {}
+  }
+  stills[k] = null;
+}
+
 async function loadStill(index, file, input) {
   const img = await readAsImage(file);
+  releaseStill(index);
   stills[index] = { img, cx: 0, cy: 0, zoom: 1 };
   placeStill(index);
   if (input) setFileLabel(input, file.name, true);
@@ -796,9 +823,13 @@ function usePosterData(dataUrl, label) {
   });
 }
 
+function mediaW(m) { return m.videoWidth || m.naturalWidth || 1; }
+function mediaH(m) { return m.videoHeight || m.naturalHeight || 1; }
+function stillMedia(s) { return s.video || s.img; }
+
 function coverSize(img, w, h) {
-  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-  return { w: img.naturalWidth * k, h: img.naturalHeight * k };
+  const k = Math.max(w / mediaW(img), h / mediaH(img));
+  return { w: mediaW(img) * k, h: mediaH(img) * k };
 }
 
 function clampStill(k) {
@@ -806,7 +837,7 @@ function clampStill(k) {
   if (!s || !sl) return;
   s.zoom = Math.max(1, Math.min(4, s.zoom));
   const midX = sl.x + sl.w / 2, midY = sl.y + sl.h / 2;
-  const c = coverSize(s.img, sl.w, sl.h);
+  const c = coverSize(stillMedia(s), sl.w, sl.h);
   const w = c.w * s.zoom, h = c.h * s.zoom;
   const maxDx = Math.max(0, (w - sl.w) / 2), maxDy = Math.max(0, (h - sl.h) / 2);
   s.cx = midX + Math.max(-maxDx, Math.min(maxDx, s.cx - midX));
@@ -843,8 +874,8 @@ function clampPoster() {
 }
 
 function drawCover(c, img, x, y, w, h) {
-  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-  const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+  const k = Math.max(w / mediaW(img), h / mediaH(img));
+  const iw = mediaW(img) * k, ih = mediaH(img) * k;
   c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
 }
 
@@ -968,9 +999,12 @@ function drawSlot(c, sl, guides) {
   c.fillStyle = '#10141a';
   c.fillRect(sl.x, sl.y, sl.w, sl.h);
   if (s) {
-    const cov = coverSize(s.img, sl.w, sl.h);
-    const w = cov.w * s.zoom, h = cov.h * s.zoom;
-    c.drawImage(s.img, s.cx - w / 2, s.cy - h / 2, w, h);
+    const m = stillMedia(s);
+    if (!s.video || s.video.readyState >= 2) {
+      const cov = coverSize(m, sl.w, sl.h);
+      const w = cov.w * s.zoom, h = cov.h * s.zoom;
+      c.drawImage(m, s.cx - w / 2, s.cy - h / 2, w, h);
+    }
   } else if (guides) {
     const pad = Math.max(10, Math.min(24, sl.w * 0.08, sl.h * 0.08));
     c.setLineDash([18, 14]);
@@ -988,13 +1022,158 @@ function drawSlot(c, sl, guides) {
   c.restore();
 }
 
+/* ---------- video clips in the stills ---------- */
+
+function fmtClipTime(t) {
+  t = Math.max(0, Number(t) || 0);
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+const clipUi = [0, 1, 2].map(k => {
+  const bar = document.querySelector(`.clip-bar[data-clip="${k}"]`);
+  return { bar, play: bar.querySelector('.clip-play'), seek: bar.querySelector('.clip-seek'), time: bar.querySelector('.clip-time'), seeking: false };
+});
+const clipHint = document.getElementById('clipHint');
+let clipRaf = null;
+
+function syncClipBars() {
+  let any = false;
+  for (let k = 0; k < 3; k++) {
+    const s = stills[k], ui = clipUi[k];
+    const on = !!(s && s.video);
+    if (on === ui.bar.hidden) ui.bar.hidden = !on;
+    if (!on) continue;
+    any = true;
+    const v = s.video;
+    const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+    const maxStr = dur ? dur.toFixed(2) : '1';
+    if (ui.seek.dataset.max !== maxStr) { ui.seek.dataset.max = maxStr; ui.seek.max = maxStr; }
+    const cur = Math.max(0, Math.min(dur || 0, v.currentTime || 0));
+    if (!ui.seeking) {
+      const val = cur.toFixed(2);
+      if (ui.seek.dataset.val !== val) { ui.seek.dataset.val = val; ui.seek.value = String(cur); }
+    }
+    const txt = fmtClipTime(cur) + ' / ' + fmtClipTime(dur);
+    if (ui.time.textContent !== txt) ui.time.textContent = txt;
+    const lbl = v.paused ? 'Play' : 'Pause';
+    if (ui.play.textContent !== lbl) ui.play.textContent = lbl;
+  }
+  if (clipHint && clipHint.hidden === any) clipHint.hidden = !any;
+}
+
+function ensureClipLoop() {
+  if (clipRaf == null) clipRaf = requestAnimationFrame(clipLoop);
+}
+
+function clipLoop() {
+  clipRaf = null;
+  if (!stills.some(s => s && s.video)) return;
+  if (stills.some(s => s && s.video && !s.video.paused)) render(true, true);
+  syncClipBars();
+  clipRaf = requestAnimationFrame(clipLoop);
+}
+
+function toggleClip(k) {
+  const s = stills[k];
+  if (!s || !s.video) return;
+  if (s.video.paused) s.video.play().catch(() => {}); else s.video.pause();
+  ensureClipLoop();
+  syncClipBars();
+}
+
+function pauseClips() {
+  let any = false;
+  for (const s of stills) {
+    if (s && s.video && !s.video.paused) { s.video.pause(); any = true; }
+  }
+  if (any) render(true, true);
+  syncClipBars();
+}
+
+function makeClipVideo(url) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.defaultMuted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    if (/^https?:/i.test(url)) v.crossOrigin = 'anonymous';
+    let done = false;
+    const fail = err => {
+      clearTimeout(timer);
+      try { v.removeAttribute('src'); v.load(); } catch (e) {}
+      reject(err);
+    };
+    const timer = setTimeout(() => { if (!done) { done = true; fail(new Error('video load timed out')); } }, 40000);
+    v.addEventListener('loadeddata', () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(v);
+    }, { once: true });
+    v.addEventListener('error', () => { if (!done) { done = true; fail(new Error('video failed to load')); } }, { once: true });
+    v.setAttribute('playsinline', '');
+    v.src = url;
+    v.load();
+  });
+}
+
+async function setClipStill(k, info) {
+  const prev = stills[k];
+  const keep = info.keep && prev ? { cx: prev.cx, cy: prev.cy, zoom: prev.zoom } : null;
+  const v = await makeClipVideo(info.url);
+  v.addEventListener('seeked', () => { render(true, true); scheduleSave(); });
+  v.addEventListener('play', () => { syncClipBars(); ensureClipLoop(); });
+  v.addEventListener('pause', () => { syncClipBars(); render(true, true); scheduleSave(); });
+  v.addEventListener('loadedmetadata', () => syncClipBars());
+  releaseStill(k);
+  stills[k] = { video: v, clipId: info.id || '', cx: 0, cy: 0, zoom: 1 };
+  placeStill(k);
+  if (keep) { stills[k].cx = keep.cx; stills[k].cy = keep.cy; stills[k].zoom = keep.zoom; clampStill(k); }
+  if (info.t > 0) { try { v.currentTime = info.t; } catch (e) {} }
+  const inp = document.querySelector(`input[data-slot="${k}"]`);
+  if (inp) setFileLabel(inp, info.name, true);
+  if (info.play) v.play().catch(() => {});
+  ensureClipLoop();
+  syncClipBars();
+  render();
+  clearTimeout(saveTimer);
+  scheduleSave();
+}
+
+for (let k = 0; k < 3; k++) {
+  const ui = clipUi[k];
+  ui.play.addEventListener('click', () => toggleClip(k));
+  ui.seek.addEventListener('pointerdown', () => { ui.seeking = true; });
+  ui.seek.addEventListener('input', () => {
+    const s = stills[k];
+    if (!s || !s.video) return;
+    ui.seeking = true;
+    if (!s.video.paused) s.video.pause();
+    const t = Number(ui.seek.value);
+    if (isFinite(t)) { try { s.video.currentTime = t; } catch (e) {} }
+    ui.seek.dataset.val = '';
+    syncClipBars();
+  });
+  ui.seek.addEventListener('change', () => {
+    ui.seeking = false;
+    const s = stills[k];
+    if (s && s.video) { try { s.video.currentTime = Number(ui.seek.value); } catch (e) {} }
+    render(true, true);
+    scheduleSave();
+    syncClipBars();
+  });
+}
+
 /* ---------- poster silhouette backdrop ---------- */
 
 function dominantColor(img) {
   const n = 32;
   const cv = document.createElement('canvas');
   cv.width = n;
-  cv.height = Math.max(1, Math.round(n * img.naturalHeight / img.naturalWidth));
+  cv.height = Math.max(1, Math.round(n * mediaH(img) / mediaW(img)));
   const x = cv.getContext('2d', { willReadFrequently: true });
   x.drawImage(img, 0, 0, cv.width, cv.height);
   const d = x.getImageData(0, 0, cv.width, cv.height).data;
@@ -1025,7 +1204,13 @@ function reflectSources() {
   const out = [];
   for (const sl of S.slots) {
     const s = stills[sl.still];
-    if (s && s.img) out.push({ img: s.img, cx: sl.x + sl.w / 2, cy: sl.y + sl.h / 2, col: dominantColor(s.img) });
+    if (!s) continue;
+    const m = s.video || s.img;
+    if (s.video) {
+      if (!s.video.videoWidth) continue;
+      if (!s.col) s.col = dominantColor(s.video);
+    }
+    out.push({ img: m, cx: sl.x + sl.w / 2, cy: sl.y + sl.h / 2, col: s.col || dominantColor(m) });
   }
   if (!out.length && poster.img) {
     const F = curFormat();
@@ -1345,7 +1530,7 @@ function drawSafeZones(F) {
   ctx.restore();
 }
 
-function render(guides = true) {
+function render(guides = true, frameOnly = false) {
   const F = curFormat(), S = curSlide();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const mode = backdropMode();
@@ -1378,8 +1563,11 @@ function render(guides = true) {
     if (els.safeZone && els.safeZone.checked && isStoryFmt(F)) drawSafeZones(F);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  syncCaption();
-  scheduleSave();
+  syncClipBars();
+  if (!frameOnly) {
+    syncCaption();
+    scheduleSave();
+  }
 }
 
 function viewToCanvas(clientX, clientY) {
@@ -1442,7 +1630,7 @@ view.addEventListener('pointerdown', e => {
     const sl = slotAt(p);
     if (sl) {
       const s = stills[sl.still];
-      if (s) drag = { type: 'still', idx: sl.still, sx: p.x, sy: p.y, cx: s.cx, cy: s.cy };
+      if (s) drag = { type: 'still', idx: sl.still, sx: p.x, sy: p.y, cx: s.cx, cy: s.cy, video: !!s.video, moved: false };
       else document.querySelector(`input[data-slot="${sl.still}"]`).click();
     }
   }
@@ -1505,6 +1693,11 @@ view.addEventListener('pointermove', e => {
     clampPoster();
   } else {
     const s = stills[drag.idx];
+    if (!drag.moved) {
+      const near = curFormat().w * 0.006;
+      if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) < near) return;
+      drag.moved = true;
+    }
     s.cx = drag.cx + (p.x - drag.sx);
     s.cy = drag.cy + (p.y - drag.sy);
     clampStill(drag.idx);
@@ -1513,12 +1706,14 @@ view.addEventListener('pointermove', e => {
 });
 
 function endDrag(e) {
+  const clickClip = drag && drag.type === 'still' && drag.video && !drag.moved && (!e || e.type !== 'pointercancel') ? drag.idx : -1;
   if (e && e.pointerId !== undefined) {
     touches.delete(e.pointerId);
     if (pinch && touches.size < 2) pinch = null;
   }
   drag = null;
   view.style.cursor = 'default';
+  if (clickClip >= 0) toggleClip(clickClip);
 }
 view.addEventListener('pointerup', endDrag);
 view.addEventListener('pointercancel', endDrag);
@@ -1965,6 +2160,7 @@ async function applyPickedImage(it, target) {
     } else {
       const k = Number(target);
       const img = await dataUrlToImage(it.data);
+      releaseStill(k);
       stills[k] = { img, cx: 0, cy: 0, zoom: 1 };
       placeStill(k);
       const inp = document.querySelector(`input[data-slot="${k}"]`);
@@ -1979,28 +2175,141 @@ async function applyPickedImage(it, target) {
   }
 }
 
-function renderPosterResults(items, errs, loading) {
-  const tmdbErr = errs.find(e => e.source === 'TMDB');
-  const badKey = tmdbErr && /401/.test(tmdbErr.message);
-  const fanartErr = errs.find(e => e.source === 'Fanart.tv');
-  const badFanart = fanartErr && /401/.test(fanartErr.message);
-  posterResults.textContent = '';
-  if (badKey || badFanart) {
+/* ---------- clip cards in the picker ---------- */
+
+let posterClips = [], posterClipsLoading = false, posterClipsErr = '', lastResults = null, posterLastErr = '';
+
+function fmtClipDur(sec) {
+  sec = Math.round(Number(sec) || 0);
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+async function applyPickedClip(it, k) {
+  if (!(window.filmApp && window.filmApp.fetchClip)) {
+    toast('Clips work in the desktop and Android apps', true);
+    return false;
+  }
+  toast('Downloading clip…');
+  try {
+    const res = await window.filmApp.fetchClip({ id: it.id, name: it.name });
+    if (!res || !res.ok) throw new Error((res && res.error) || 'download failed');
+    await setClipStill(k, { id: it.id, name: 'IMDb clip · ' + it.name, url: res.url, play: true });
+    toast(`Still ${k + 1} now plays “${it.name}” — tap it on the preview to pause on a frame`);
+    return true;
+  } catch (e) {
+    toast('Could not load that clip' + (e && e.message ? ' (' + e.message + ')' : ''), true);
+    return false;
+  }
+}
+
+function buildClipCard(it) {
+  const card = document.createElement('div');
+  card.className = 'poster-item is-still is-clip';
+  const thumb = document.createElement('button');
+  thumb.type = 'button';
+  thumb.className = 'pi-thumb';
+  thumb.title = 'Click, then choose the still it should play in';
+  if (it.thumb) {
+    const im = document.createElement('img');
+    im.src = it.thumb;
+    im.alt = it.name;
+    im.loading = 'lazy';
+    im.addEventListener('error', () => im.remove());
+    thumb.append(im);
+  }
+  const sp = document.createElement('span');
+  sp.className = 'pi-label';
+  sp.textContent = it.name + (it.dur ? ' · ' + fmtClipDur(it.dur) : '') + ' ';
+  const src = document.createElement('em');
+  src.textContent = 'IMDb';
+  sp.append(src);
+  const actions = document.createElement('div');
+  actions.className = 'pi-actions';
+  for (const [target, label] of [['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.target = target;
+    b.textContent = label;
+    actions.append(b);
+  }
+  thumb.addEventListener('click', () => {
+    const wasOpen = card.classList.contains('open');
+    posterResults.querySelectorAll('.poster-item.open').forEach(x => x.classList.remove('open'));
+    if (!wasOpen) card.classList.add('open');
+  });
+  actions.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const k = Number(b.dataset.target);
+    const label = b.textContent;
+    b.disabled = true;
+    b.textContent = 'Loading…';
+    const ok = await applyPickedClip(it, k);
+    b.disabled = false;
+    b.textContent = label;
+    if (ok) {
+      b.classList.add('used');
+      card.classList.add('picked');
+    }
+  });
+  card.append(thumb, sp, actions);
+  return card;
+}
+
+function renderClipSection(title, items) {
+  const grp = document.createElement('div');
+  grp.className = 'poster-group';
+  const h = document.createElement('h4');
+  h.textContent = title + (items.length ? ` (${items.length})` : '');
+  grp.append(h);
+  if (items.length) {
+    const row = document.createElement('div');
+    row.className = 'poster-row';
+    items.forEach(it => row.append(buildClipCard(it)));
+    grp.append(row);
+  } else {
     const n = document.createElement('div');
     n.className = 'poster-note';
-    n.textContent = badKey
-      ? 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.'
-      : 'Fanart.tv rejected the API key (HTTP 401) — click the Fanart.tv link above to fix or remove it.';
-    posterResults.append(n);
+    n.textContent = 'Looking for trailers & clips on IMDb…';
+    grp.append(n);
   }
-  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', items.filter(i => i.kind === 'still'));
-  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', items.filter(i => i.kind !== 'still'));
+  posterResults.append(grp);
+}
+
+function renderPosterResults(items, errs, loading) {
+  lastResults = { items: items || [], errs: errs || [], loading: !!loading };
+  const its = lastResults.items, es = lastResults.errs;
+  const tmdbErr = es.find(e => e.source === 'TMDB');
+  const badKey = tmdbErr && /401/.test(tmdbErr.message);
+  const fanartErr = es.find(e => e.source === 'Fanart.tv');
+  const badFanart = fanartErr && /401/.test(fanartErr.message);
+  const badNote = badKey ? 'TMDB rejected the API key (HTTP 401) — click the TMDB link above to fix or remove it.'
+    : badFanart ? 'Fanart.tv rejected the API key (HTTP 401) — click the Fanart.tv link above to fix or remove it.' : '';
+  const wantClips = !!(window.filmApp && window.filmApp.searchClips);
+  const showClips = wantClips && (posterClips.length || posterClipsLoading);
+  posterResults.textContent = '';
+  if (!its.length && !showClips) {
+    const n = document.createElement('div');
+    n.className = 'poster-note';
+    n.textContent = badNote || (posterLastErr ? 'Search failed: ' + posterLastErr : 'Nothing found for “' + (posterChosen ? posterChosen.t : '') + '” — try another title or a shorter name.');
+    posterResults.append(n);
+    return;
+  }
   const tip = document.createElement('div');
   tip.className = 'poster-note';
   tip.textContent = loading
     ? 'Click an image, then choose Poster or Still 1–3 — this window stays open. Still loading the slower sources…'
-    : 'Click an image, then choose Poster or Still 1–3 — this window stays open, pick as many as you like, then press Close.';
-  posterResults.prepend(tip);
+    : 'Click an image, then choose Poster or Still 1–3. For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
+  posterResults.append(tip);
+  if (badNote) {
+    const bn = document.createElement('div');
+    bn.className = 'poster-note';
+    bn.textContent = badNote;
+    posterResults.append(bn);
+  }
+  if (showClips) renderClipSection('Clips & trailers', posterClips);
+  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', its.filter(i => i.kind === 'still'));
+  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', its.filter(i => i.kind !== 'still'));
 }
 
 function titleLabel(f) {
@@ -2064,6 +2373,7 @@ async function showTitleList(q) {
   posterChosen = null;
   posterHeader.hidden = true;
   posterSearchSeq++;
+  posterClips = []; posterClipsLoading = false; posterClipsErr = ''; lastResults = null;
   if (q.length < 2) { posterNote('Type a film or series title, then pick one from the list.'); return; }
   const seq = ++posterSuggSeq;
   clearTimeout(posterSuggTimer);
@@ -2106,30 +2416,28 @@ async function runImageSearch(f) {
     posterNote('Online poster & still search works in the desktop app. Use the file pickers above to upload your own images.');
     return;
   }
-  posterNote('Searching IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
+  posterClips = []; posterClipsErr = ''; posterLastErr = ''; lastResults = null;
+  const wantClips = !!(window.filmApp.searchClips);
+  posterClipsLoading = wantClips;
+  posterNote('Searching IMDb' + (wantClips ? ' (posters, stills, trailers & clips)' : '') + ', Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
+  if (wantClips) {
+    window.filmApp.searchClips({ q: f.t, id: f.id || '', y: f.y || '' }).then(r => {
+      if (seq !== posterSearchSeq || posterMode !== 'images') return;
+      posterClipsLoading = false;
+      posterClips = r && r.ok && Array.isArray(r.items) ? r.items : [];
+      posterClipsErr = r && !r.ok ? (r.error || '') : '';
+      if (lastResults) renderPosterResults(lastResults.items, lastResults.errs, lastResults.loading);
+    }).catch(() => {
+      if (seq !== posterSearchSeq || posterMode !== 'images') return;
+      posterClipsLoading = false;
+      if (lastResults) renderPosterResults(lastResults.items, lastResults.errs, lastResults.loading);
+    });
+  }
   let res = null;
   try { res = await window.filmApp.searchImages(f.t, key, fKey, seq); } catch (e) {}
   if (seq !== posterSearchSeq || posterMode !== 'images') return;
-
-  const errs = (res && res.errors) || [];
-  const tmdbErr = errs.find(e => e.source === 'TMDB');
-  const badKey = tmdbErr && /401/.test(tmdbErr.message);
-  const fanartErr = errs.find(e => e.source === 'Fanart.tv');
-  const badFanart = fanartErr && /401/.test(fanartErr.message);
-
-  if (!res || !res.items || !res.items.length) {
-    posterResults.textContent = '';
-    const n = document.createElement('div');
-    n.className = 'poster-note';
-    n.textContent = badKey
-      ? 'TMDB rejected the API key — click the TMDB link above to fix or remove it.'
-      : badFanart
-        ? 'Fanart.tv rejected the API key — click the Fanart.tv link above to fix or remove it.'
-        : (res && res.error ? 'Search failed: ' + res.error : 'Nothing found for “' + f.t + '” — try another title or a shorter name.');
-    posterResults.append(n);
-    return;
-  }
-  renderPosterResults(res.items, errs, false);
+  posterLastErr = (res && res.error) || '';
+  renderPosterResults((res && res.items) || [], (res && res.errors) || [], false);
 }
 
 if (window.filmApp && window.filmApp.onImagesProgress) {
@@ -2316,6 +2624,7 @@ async function exportAll() {
   const F = curFormat();
   const ext = els.format.value;
   const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+  pauseClips();
   const keep = slideIdx;
   const files = [];
   for (let s = 0; s < F.slides.length; s++) {
@@ -2357,6 +2666,7 @@ async function shareCurrent() {
   if (!shareMode) return;
   const F = curFormat();
   const ext = els.format.value;
+  pauseClips();
   const keep = slideIdx;
   render(false);
   let dataUrl, name;
@@ -2678,6 +2988,34 @@ function labelOf(input) {
   const em = input && input.closest('.file') ? input.closest('.file').querySelector('em') : null;
   return em ? em.textContent : '';
 }
+function videoSnap(v) {
+  if (!v.videoWidth || !v.videoHeight) return '';
+  const k = Math.min(1, 960 / v.videoWidth);
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(2, Math.round(v.videoWidth * k));
+  cv.height = Math.max(2, Math.round(v.videoHeight * k));
+  try {
+    cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82);
+  } catch (e) { return ''; }
+}
+
+let pendingClipRestore = [];
+function rehydrateClips() {
+  const list = pendingClipRestore.splice(0);
+  if (!(window.filmApp && window.filmApp.fetchClip)) return;
+  list.forEach(({ k, clip, label }) => {
+    window.filmApp.fetchClip({ id: clip.id }).then(async res => {
+      if (!res || !res.ok) return;
+      const cur = stills[k];
+      if (!cur || cur.video || !cur.img) return;
+      try {
+        await setClipStill(k, { id: clip.id, name: label, url: res.url, t: Number(clip.t) || 0, play: false, keep: true });
+      } catch (e) {}
+    }).catch(() => {});
+  });
+}
+
 function collectSession() {
   const stillLabels = [0, 1, 2].map(k => labelOf(document.querySelector(`input[data-slot="${k}"]`)));
   return {
@@ -2693,7 +3031,18 @@ function collectSession() {
     captionTouched,
     captionSeed,
     overlay: { on: overlay.on, text: overlay.text, style: overlay.style, size: overlay.size, fx: overlay.fx, fy: overlay.fy, scale: overlay.scale },
-    stills: stills.map((s, k) => s ? { src: s.img.src, cx: s.cx, cy: s.cy, zoom: s.zoom, label: stillLabels[k] } : null),
+    stills: stills.map((s, k) => {
+      if (!s) return null;
+      if (s.video) {
+        const snap = videoSnap(s.video);
+        if (!snap) return null;
+        return {
+          src: snap, cx: s.cx, cy: s.cy, zoom: s.zoom, label: stillLabels[k],
+          clip: { id: s.clipId || '', name: stillLabels[k], t: Math.round((s.video.currentTime || 0) * 100) / 100 },
+        };
+      }
+      return { src: s.img.src, cx: s.cx, cy: s.cy, zoom: s.zoom, label: stillLabels[k] };
+    }),
     poster: poster.img ? { src: poster.img.src, cx: poster.cx, cy: poster.cy, w: poster.w, label: labelOf(els.posterFile) } : null,
   };
 }
@@ -2726,21 +3075,24 @@ async function restoreSession() {
     els.caption.value = s.caption || '';
     renderStarPick();
     setFormat(FORMATS[s.fmt] ? s.fmt : 'story3');
+    pendingClipRestore = [];
     if (Array.isArray(s.stills)) {
       for (let k = 0; k < 3; k++) {
         const it = s.stills[k];
         const inp = document.querySelector(`input[data-slot="${k}"]`);
         if (!it || !it.src) {
-          stills[k] = null;
+          releaseStill(k);
           if (inp) setFileLabel(inp, 'empty', false);
           continue;
         }
         try {
           const img = await dataUrlToImage(it.src);
+          releaseStill(k);
           stills[k] = { img, cx: it.cx, cy: it.cy, zoom: it.zoom || 1 };
           if (inp) setFileLabel(inp, it.label && it.label !== 'empty' ? it.label : 'restored', true);
+          if (it.clip && /^vi\d+$/.test(it.clip.id || '')) pendingClipRestore.push({ k, clip: it.clip, label: it.label || 'Clip' });
         } catch (e) {
-          stills[k] = null;
+          releaseStill(k);
           if (inp) setFileLabel(inp, 'empty', false);
         }
       }
@@ -2777,7 +3129,7 @@ document.getElementById('removePoster').addEventListener('click', () => {
 
 document.getElementById('clearAll').addEventListener('click', () => {
   posterSeq++;
-  for (let k = 0; k < 3; k++) stills[k] = null;
+  for (let k = 0; k < 3; k++) releaseStill(k);
   poster.img = null;
   poster.cx = curFormat().posterDef.cx;
   poster.cy = curFormat().posterDef.cy;
@@ -2891,6 +3243,7 @@ window.addEventListener('resize', fitView);
   try { had = await restoreSession(); } catch (e) {}
   restoring = false;
   render();
+  rehydrateClips();
   if (had) toast('Restored your last session');
 })();
 </script>

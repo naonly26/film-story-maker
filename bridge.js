@@ -439,6 +439,116 @@
     return { ok: items.length > 0, items, errors };
   }
 
+  /* ---------- clips: IMDb trailers & scenes ---------- */
+
+  const IMDB_GQL = 'https://api.graphql.imdb.com/';
+  const GQL_HEADERS = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/graphql+json, application/json',
+    'x-imdb-client-name': 'imdb-web-next',
+    'x-imdb-user-country': 'US',
+    'x-imdb-user-language': 'en-US',
+    'Origin': 'https://www.imdb.com',
+    'Referer': 'https://www.imdb.com/',
+  };
+
+  async function imdbGql(query) {
+    const res = await http({ method: 'POST', url: IMDB_GQL, headers: { 'User-Agent': UA, ...GQL_HEADERS }, data: JSON.stringify({ query }), readTimeout: 15000 });
+    if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status);
+    let data = res.data;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch (e) { throw new Error('Bad JSON'); }
+    }
+    if (data && data.errors && data.errors.length && !data.data) throw new Error(data.errors[0].message || 'IMDb query failed');
+    return (data && data.data) || {};
+  }
+
+  async function imdbClipList(title, imdbId) {
+    let id = /^tt\d+$/.test(String(imdbId || '')) ? String(imdbId) : '';
+    if (!id) {
+      const titles = await searchTitles(title).catch(() => []);
+      const hit = matchTitle(titles, title, t => t.t);
+      id = hit && /^tt\d+$/.test(hit.id || '') ? hit.id : '';
+    }
+    if (!id) return [];
+    const data = await imdbGql('query { title(id: "' + id + '") { videoStrip { edges { node { id name { value } runtime { value } thumbnail { url } } } } } }');
+    const edges = (data.title && data.title.videoStrip && data.title.videoStrip.edges) || [];
+    const items = [];
+    for (const e of edges) {
+      const n = e && e.node;
+      if (!n || !/^vi\d+$/.test(n.id || '')) continue;
+      items.push({
+        id: n.id,
+        name: (n.name && n.name.value) || 'Clip',
+        dur: Number(n.runtime && n.runtime.value) || 0,
+        thumb: (n.thumbnail && n.thumbnail.url) || '',
+      });
+      if (items.length >= 24) break;
+    }
+    return items;
+  }
+
+  async function imdbClipMp4Options(id) {
+    const data = await imdbGql('query { video(id: "' + id + '") { id playbackURLs { url videoDefinition mimeType } } }');
+    const list = (data.video && data.video.playbackURLs) || [];
+    const rank = d => (d === 'DEF_480p' ? 0 : d === 'DEF_720p' ? 1 : d === 'DEF_SD' ? 2 : d === 'DEF_1080p' ? 3 : 4);
+    return list
+      .filter(p => p && p.mimeType === 'video/mp4' && /^https:\/\/imdb-video\.media-imdb\.com\//.test(p.url || ''))
+      .sort((a, b) => rank(a.videoDefinition) - rank(b.videoDefinition));
+  }
+
+  async function fetchClip(payload) {
+    try {
+      const id = String((payload && payload.id) || '');
+      if (!/^vi\d+$/.test(id)) throw new Error('Bad clip id');
+      const FS = Plugins.Filesystem;
+      if (!FS) throw new Error('Storage unavailable');
+      const path = 'clips/' + id + '.mp4';
+      let has = false;
+      try { const st = await FS.stat({ path, directory: 'CACHE' }); has = !!(st && st.size > 50000); } catch (e) {}
+      if (!has) {
+        const opts = await imdbClipMp4Options(id);
+        if (!opts.length) throw new Error('No playable MP4 for this clip');
+        // Phones: take the best quality that fits comfortably in memory, else the smallest available.
+        let picked = null, smallest = null;
+        for (const o of opts) {
+          let len = 0;
+          try {
+            const h = await http({ method: 'HEAD', url: o.url, headers: { 'User-Agent': UA }, readTimeout: 12000 });
+            if (h.status >= 200 && h.status < 300) len = Number((h.headers && (h.headers['Content-Length'] || h.headers['content-length'])) || 0);
+          } catch (e) {}
+          if (len && (!smallest || len < smallest.len)) smallest = { o, len };
+          if (len && len <= 45 * 1024 * 1024) { picked = o; break; }
+        }
+        if (!picked) picked = smallest && smallest.len ? smallest.o : opts[0];
+        const res = await http({ url: picked.url, headers: { 'User-Agent': UA, 'Accept': 'video/*,*/*' }, responseType: 'blob', readTimeout: 180000 });
+        if (!(res.status >= 200 && res.status < 300)) throw new Error('HTTP ' + res.status);
+        const b64 = stripDataUrl(String(res.data || ''));
+        if (b64.length < 10000) throw new Error('Download was empty');
+        if (b64.length > 68 * 1024 * 1024) throw new Error('Clip too large');
+        await FS.writeFile({ path, data: b64, directory: 'CACHE', recursive: true });
+      }
+      const u = await FS.getUri({ path, directory: 'CACHE' });
+      let url = u && u.uri;
+      if (!url) throw new Error('Could not open the clip');
+      if (typeof Cap.convertFileSrc === 'function') url = Cap.convertFileSrc(url);
+      return { ok: true, url };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || String(err) };
+    }
+  }
+
+  async function searchClips(payload) {
+    try {
+      const p = typeof payload === 'string' ? { q: payload } : (payload || {});
+      const q = String(p.q || '').trim();
+      if (q.length < 2) return { ok: false, items: [], error: 'Type a title to search' };
+      return { ok: true, items: await imdbClipList(q, p.id) };
+    } catch (err) {
+      return { ok: false, items: [], error: (err && err.message) || String(err) };
+    }
+  }
+
   /* ---------- saving images ---------- */
 
   async function saveFiles(files) {
@@ -626,5 +736,7 @@
     },
     searchImages,
     onImagesProgress: cb => { progressCb = cb; },
+    searchClips,
+    fetchClip,
   };
 })();

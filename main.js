@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const https = require('https');
 const { execFile, spawn } = require('child_process');
 
@@ -546,6 +547,236 @@ ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey, reqId) => {
   if (emitTimer) { clearTimeout(emitTimer); emitTimer = null; }
   const items = sendItems();
   return { ok: items.length > 0, items, errors };
+});
+
+/* ---------- clips: IMDb trailers & scenes ---------- */
+
+const IMDB_GQL = 'https://api.graphql.imdb.com/';
+const GQL_HEADERS = {
+  'Content-Type': 'application/json',
+  'Accept': 'application/graphql+json, application/json',
+  'x-imdb-client-name': 'imdb-web-next',
+  'x-imdb-user-country': 'US',
+  'x-imdb-user-language': 'en-US',
+  'Origin': 'https://www.imdb.com',
+  'Referer': 'https://www.imdb.com/',
+};
+
+function postJson(url, body, headers = {}, timeoutMs = 10000) {
+  return new Promise((resolve, reject) => {
+    const payload = Buffer.from(JSON.stringify(body));
+    const req = https.request(url, {
+      method: 'POST',
+      headers: { 'User-Agent': UA, 'Content-Length': payload.length, ...headers },
+    }, res => {
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        reject(new Error('HTTP ' + res.statusCode));
+        return;
+      }
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', c => {
+        text += c;
+        if (text.length > 4e6) req.destroy(new Error('Response too large'));
+      });
+      res.on('end', () => {
+        try { resolve(JSON.parse(text)); } catch (e) { reject(new Error('Bad JSON')); }
+      });
+      res.on('error', reject);
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
+async function imdbGql(query) {
+  const data = await postJson(IMDB_GQL, { query }, GQL_HEADERS);
+  if (data && data.errors && data.errors.length && !data.data) throw new Error(data.errors[0].message || 'IMDb query failed');
+  return (data && data.data) || {};
+}
+
+async function imdbClipList(title, imdbId) {
+  let id = /^tt\d+$/.test(String(imdbId || '')) ? String(imdbId) : '';
+  if (!id) {
+    const titles = await searchTitles(title).catch(() => []);
+    const hit = matchTitle(titles, title, t => t.t);
+    id = hit && /^tt\d+$/.test(hit.id || '') ? hit.id : '';
+  }
+  if (!id) return [];
+  const data = await imdbGql('query { title(id: "' + id + '") { videoStrip { edges { node { id name { value } runtime { value } thumbnail { url } } } } } }');
+  const edges = (data.title && data.title.videoStrip && data.title.videoStrip.edges) || [];
+  const items = [];
+  for (const e of edges) {
+    const n = e && e.node;
+    if (!n || !/^vi\d+$/.test(n.id || '')) continue;
+    items.push({
+      id: n.id,
+      name: (n.name && n.name.value) || 'Clip',
+      dur: Number(n.runtime && n.runtime.value) || 0,
+      thumb: (n.thumbnail && n.thumbnail.url) || '',
+    });
+    if (items.length >= 24) break;
+  }
+  return items;
+}
+
+async function imdbClipMp4(id) {
+  const data = await imdbGql('query { video(id: "' + id + '") { id playbackURLs { url videoDefinition mimeType } } }');
+  const list = (data.video && data.video.playbackURLs) || [];
+  const rank = d => (d === 'DEF_480p' ? 0 : d === 'DEF_720p' ? 1 : d === 'DEF_SD' ? 2 : d === 'DEF_1080p' ? 3 : 4);
+  const mp4 = list
+    .filter(p => p && p.mimeType === 'video/mp4' && /^https:\/\/imdb-video\.media-imdb\.com\//.test(p.url || ''))
+    .sort((a, b) => rank(a.videoDefinition) - rank(b.videoDefinition));
+  return mp4.length ? mp4[0].url : '';
+}
+
+const clipDir = () => path.join(app.getPath('userData'), 'clips');
+
+function downloadFile(url, dest, timeoutMs = 150000, maxBytes = 90 * 1024 * 1024, depth = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': UA, 'Accept': 'video/*,*/*' } }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && depth < 5) {
+        res.resume();
+        resolve(downloadFile(new URL(res.headers.location, url).toString(), dest, timeoutMs, maxBytes, depth + 1));
+        return;
+      }
+      if (res.statusCode !== 200 && res.statusCode !== 206) {
+        res.resume();
+        reject(new Error('HTTP ' + res.statusCode));
+        return;
+      }
+      const total = Number(res.headers['content-length']) || 0;
+      if (total > maxBytes) {
+        res.resume();
+        reject(new Error('Clip too large'));
+        return;
+      }
+      const part = dest + '.part';
+      const out = fs.createWriteStream(part);
+      let got = 0, failed = false;
+      const fail = err => {
+        if (failed) return;
+        failed = true;
+        out.destroy();
+        fs.rm(part, { force: true }, () => reject(err));
+      };
+      res.on('data', c => {
+        got += c.length;
+        if (got > maxBytes) { req.destroy(new Error('Clip too large')); fail(new Error('Clip too large')); }
+      });
+      res.on('error', fail);
+      res.on('aborted', () => fail(new Error('aborted')));
+      out.on('error', fail);
+      out.on('finish', () => {
+        if (failed) return;
+        if (!got) { fail(new Error('Empty clip')); return; }
+        fs.rename(part, dest, err => (err ? reject(err) : resolve({ size: got })));
+      });
+      res.pipe(out);
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
+function pruneClips(keepId) {
+  try {
+    const dir = clipDir();
+    const list = fs.readdirSync(dir).filter(f => /^vi\d+\.mp4$/.test(f)).map(f => {
+      const st = fs.statSync(path.join(dir, f));
+      return { f, t: st.mtimeMs, s: st.size };
+    }).sort((a, b) => b.t - a.t);
+    let total = 0;
+    list.forEach((x, i) => {
+      total += x.s;
+      if ((i >= 8 || total > 400 * 1024 * 1024) && x.f !== keepId + '.mp4') {
+        try { fs.unlinkSync(path.join(dir, x.f)); } catch (e) {}
+      }
+    });
+  } catch (e) {}
+}
+
+// The renderer runs from file://, where a local video would taint the canvas; this loopback server
+// serves cached clips with Range + CORS headers so drawImage/toDataURL keep working.
+let mediaServer = null, mediaPort = 0;
+const MEDIA_HEAD = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Accept-Ranges': 'bytes',
+  'Cache-Control': 'no-store',
+};
+
+function ensureMediaServer() {
+  if (mediaServer) return Promise.resolve(mediaPort);
+  return new Promise((resolve, reject) => {
+    mediaServer = http.createServer((req, res) => {
+      if (req.method === 'OPTIONS') { res.writeHead(204, MEDIA_HEAD); res.end(); return; }
+      const m = /^\/clip\/(vi\d+)\.mp4$/.exec((req.url || '').split('?')[0]);
+      const file = m && path.join(clipDir(), m[1] + '.mp4');
+      let stat = null;
+      try { stat = file ? fs.statSync(file) : null; } catch (e) {}
+      if (!stat || !stat.isFile()) { res.writeHead(404, MEDIA_HEAD); res.end(); return; }
+      const rm = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (rm) {
+        let start = rm[1] ? parseInt(rm[1], 10) : 0;
+        let end = rm[2] ? parseInt(rm[2], 10) : stat.size - 1;
+        if (isNaN(start) || isNaN(end) || start > end || start >= stat.size) {
+          res.writeHead(416, { ...MEDIA_HEAD, 'Content-Range': 'bytes */' + stat.size });
+          res.end();
+          return;
+        }
+        end = Math.min(end, stat.size - 1);
+        res.writeHead(206, { ...MEDIA_HEAD, 'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}` });
+        if (req.method === 'HEAD') { res.end(); return; }
+        fs.createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
+        return;
+      }
+      res.writeHead(200, { ...MEDIA_HEAD, 'Content-Type': 'video/mp4', 'Content-Length': stat.size });
+      if (req.method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+    });
+    mediaServer.once('error', reject);
+    mediaServer.listen(0, '127.0.0.1', () => {
+      mediaPort = mediaServer.address().port;
+      resolve(mediaPort);
+    });
+  });
+}
+
+ipcMain.handle('search-clips', async (event, payload) => {
+  try {
+    const p = typeof payload === 'string' ? { q: payload } : (payload || {});
+    const q = String(p.q || '').trim();
+    if (q.length < 2) return { ok: false, items: [], error: 'Type a title to search' };
+    return { ok: true, items: await imdbClipList(q, p.id) };
+  } catch (err) {
+    return { ok: false, items: [], error: err.message };
+  }
+});
+
+ipcMain.handle('fetch-clip', async (event, payload) => {
+  try {
+    const id = String((payload && payload.id) || '');
+    if (!/^vi\d+$/.test(id)) throw new Error('Bad clip id');
+    const dir = clipDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, id + '.mp4');
+    let cached = false;
+    try { cached = fs.statSync(dest).size > 50000; } catch (e) {}
+    if (!cached) {
+      const mp4 = await imdbClipMp4(id);
+      if (!mp4) throw new Error('No playable MP4 for this clip');
+      await downloadFile(mp4, dest);
+      pruneClips(id);
+    }
+    const port = await ensureMediaServer();
+    return { ok: true, url: `http://127.0.0.1:${port}/clip/${id}.mp4`, cached };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 /* ---------- window ---------- */

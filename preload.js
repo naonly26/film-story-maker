@@ -8,4 +8,6 @@ contextBridge.exposeInMainWorld('filmApp', {
   fetchImage: (url) => ipcRenderer.invoke('fetch-image', url),
   searchImages: (q, tmdbKey, fanartKey, reqId) => ipcRenderer.invoke('search-images', q, tmdbKey, fanartKey, reqId),
   onImagesProgress: (cb) => { ipcRenderer.on('images-progress', (e, p) => cb(p)); },
+  searchClips: (payload) => ipcRenderer.invoke('search-clips', payload),
+  fetchClip: (payload) => ipcRenderer.invoke('fetch-clip', payload),
 });

@@ -11,6 +11,7 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
   - Instagram: Story 3-grid, Story 2 rows, Story 3 columns, Story mosaic, Story film strip (35mm, 3 perforated frames), Post 4:5 3-grid, Post 1:1, Carousel 4:5 (cover + 3 stills)
   - More sizes: Post 1:1 3-grid, Landscape 16:9 (YouTube / X post), X header banner 1500×500, Banner 1200×630, Poster 2:3 (Pinterest), Poster A4
 - **Stills**: upload or drag-and-drop up to 3 stills; drag to move, scroll to zoom, drop anywhere on a slot
+- **Clips & trailers in a still**: the picker also lists IMDb trailers, previews and clips for the title (with ▶ badge and runtime). Tap a clip's Still 1–3 to put it in that slot — it plays muted on loop in the preview while the other stills can hold images, so e.g. Still 1 = still, Still 2 = clip, Still 3 = poster. Tap the clip on the preview or use Play/Pause in the Stills tab to pause it; drag the slider to pick the exact frame. Exports (Download / Copy / Share) use the frame on screen; the last frame position is restored with your session
 - **Poster card**: upload a poster, type the film/series title, set the rating; drag to move, scroll to resize; optional plain "card style" toggle; click the left or right half of a star for half-star ratings (click a half again to clear it); optional **Backdrop** (Layout tab): "Poster silhouette" frames the layout in the poster's dominant colour with a giant tilted poster silhouette, or "Colour reflect" blurs the colours of your stills behind an inset frame
 - **Text on image**: optional text overlay for any layout — styles: Serif quote, Bold caption (pill), Poster title; Small/Medium/Large; drag it on the preview to move, scroll or pinch to resize. Included in exports
 - **Watermark**: optional @handle in any corner, remembered on the device; on story formats it sits above the bottom UI band
@@ -19,16 +20,16 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
 - **Caption helper**: auto-writes a caption (title, rating, hashtags) that follows the title/rating as you change them; edit it by hand and it stops touching it; "New hashtags" shuffles the set; "Copy caption" copies it to the clipboard
 - **Title search**: live suggestions for films, series and mini-series in any language (IMDb suggestions; TVMaze + iTunes fallback in the browser)
 - **Auto poster**: picking a title from the suggestions automatically downloads its poster
-- **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image, then choose Poster or Still 1–3 — the window stays open so you can pick as many as you like before pressing Close. API keys are stored only on this device
+- **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills, plus IMDb clips & trailers for the same title. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image or clip, then choose Poster or Still 1–3 — the window stays open so you can pick as many as you like before pressing Close. API keys are stored only on this device. Downloaded clips are cached on the device (newest 8 kept)
 - **Export**: JPG or PNG at full canvas resolution; carousels export every slide
 - **Share / Copy button**: next to the format picker in the bottom dock — on Android it opens the share sheet with the current slide (pick Instagram or any other app); on Windows it copies the slide to the clipboard so you can paste it anywhere
 
 ## Files
 
 - `index.html` — the whole UI and canvas editor
-- `main.js` — Electron main process: window, file saving, title search and online image search
+- `main.js` — Electron main process: window, file saving, title search, online image search and clip download (plus a loopback media server for clips)
 - `preload.js` — context bridge for the IPC calls
-- `bridge.js` — Android app bridge: same online search and saving, using Capacitor's native HTTP, filesystem and share sheet
+- `bridge.js` — Android app bridge: same online search, clip download and saving, using Capacitor's native HTTP, filesystem and share sheet
 - `capacitor.config.json`, `android/`, `assets/` — Android app project (Capacitor) and its icon/splash sources
 - `package.json` — app metadata for Electron and Capacitor
 - `icon.ico` — Windows app icon
@@ -60,5 +61,6 @@ Studio needed.
 - Title search uses IMDb suggestion data, plus TVMaze and iTunes as fallback sources.
 - Online poster/still search uses IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps; TMDB and Fanart.tv are used only when you supply your own free API key.
 - Shot.Cafe, FilmGrab and Movie Screencaps state that their images are offered for educational, research and reference purposes; check each site's terms before using their stills in public or commercial posts.
-- Poster and still images are the property of their respective copyright owners; this app only downloads the images you choose to use.
+- Clip search and playback use IMDb's public clip data; clips are streamed for preview and cached locally when you pick one. They are not meant to be re-uploaded — exports capture a single frame.
+- Poster, still and clip content is the property of their respective copyright owners; this app only downloads the media you choose to use.
 - This product uses the TMDB API but is not endorsed or certified by TMDB.
