@@ -546,7 +546,7 @@
       <h2>Export</h2>
       <p class="note-line">JPG or PNG at full canvas resolution. Carousels export every slide as a separate image.</p>
       <button class="mini" id="videoBtn" type="button" hidden>Export 20 s video</button>
-      <p class="note-line" id="videoHint" hidden>Records this layout as a silent 20 s video: your clips play from the frame picked in their sliders and the rest stays still. Keep the window visible while it records (it takes 20 s).</p>
+      <p class="note-line" id="videoHint" hidden>Records this layout as a 20 s video with the clips' sound (the sound goes into the file, not the speakers): your clips play from the frame picked in their sliders and the rest stays still. Keep the window visible while it records (it takes 20 s).</p>
       <div class="field">Caption
         <textarea id="caption" rows="4" placeholder="Write a caption for your post…" spellcheck="false"></textarea>
       </div>
@@ -3504,6 +3504,28 @@ els.shareBtn.addEventListener('click', shareCurrent);
 /* ---------- 20 s video of the layout ---------- */
 
 const VIDEO_SECS = 20;
+let clipAudio = null;
+
+function clipAudioTap(v) {
+  try {
+    if (!clipAudio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ac = new AC();
+      clipAudio = { ctx: ac, dest: ac.createMediaStreamDestination() };
+    }
+    if (!v._fsmTap) {
+      const src = clipAudio.ctx.createMediaElementSource(v);
+      const g = clipAudio.ctx.createGain();
+      g.gain.value = 1;
+      src.connect(g);
+      g.connect(clipAudio.dest);
+      v._fsmTap = g;
+    }
+    if (clipAudio.ctx.state === 'suspended') clipAudio.ctx.resume().catch(() => {});
+    return clipAudio.dest.stream.getAudioTracks()[0] || null;
+  } catch (e) { return null; }
+}
 
 async function exportVideo() {
   if (recordingVideo) return;
@@ -3513,16 +3535,28 @@ async function exportVideo() {
   const btn = els.videoBtn, prevText = btn.textContent;
   recordingVideo = true;
   btn.disabled = true;
-  let raf = 0, timer = 0, stream = null;
+  let raf = 0, timer = 0, stream = null, audioOn = false;
+  const muteClips = () => { for (const s of clips) { const v = s.video; v.muted = true; v.defaultMuted = true; } };
   try {
     for (const s of stills) if (s && s.video && !s.video.paused) s.video.pause();
     render(false, true);
     stream = view.captureStream(30);
-    const mimes = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    // route the clips' sound into the recording only (the WebAudio graph never reaches the speakers)
+    let audioTrack = null;
+    for (const s of clips) { const t = clipAudioTap(s.video); if (t) audioTrack = t; }
+    if (audioTrack) {
+      if (clipAudio && clipAudio.ctx.state === 'suspended') { try { await clipAudio.ctx.resume(); } catch (e) {} }
+      stream.addTrack(audioTrack);
+      for (const s of clips) s.video.muted = false;
+      audioOn = true;
+    }
+    const mimes = audioOn
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm']
+      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     let rec = null, mime = '';
     for (const m of mimes) {
       if (!MediaRecorder.isTypeSupported(m)) continue;
-      try { rec = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: 8e6 }); mime = m; break; } catch (e) {}
+      try { rec = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 }); mime = m; break; } catch (e) {}
     }
     if (!rec) throw new Error('No supported video format');
     const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
@@ -3543,14 +3577,15 @@ async function exportVideo() {
     await new Promise(res => { timer = setTimeout(res, VIDEO_SECS * 1000); });
     cancelAnimationFrame(raf); raf = 0;
     for (const s of stills) if (s && s.video) { try { s.video.pause(); } catch (e) {} }
+    muteClips();
     rec.stop();
     const blob = await stopped;
-    try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { stream.getVideoTracks().forEach(t => t.stop()); } catch (e) {}
     stream = null;
     render();
     if (!blob.size) { toast('Video recording came back empty — try again', true); return; }
     const name = `${fileBase(curFormat(), slideIdx)}-${VIDEO_SECS}s.${ext}`;
-    toast(`Video ready (${(blob.size / 1048576).toFixed(1)} MB) — saving…`);
+    toast(`Video ready (${(blob.size / 1048576).toFixed(1)} MB)${audioOn ? '' : ' — no sound'} — saving…`);
     const dataUrl = await new Promise((res, rej) => {
       const fr = new FileReader();
       fr.onload = () => res(fr.result);
@@ -3573,13 +3608,15 @@ async function exportVideo() {
       toast('Video downloading…');
     }
   } catch (err) {
+    muteClips();
     for (const s of stills) if (s && s.video) { try { s.video.pause(); } catch (e) {} }
     render();
     toast('Video export failed: ' + ((err && err.message) || err), true);
   } finally {
     cancelAnimationFrame(raf);
     clearTimeout(timer);
-    if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+    muteClips();
+    if (stream) { try { stream.getVideoTracks().forEach(t => t.stop()); } catch (e) {} }
     recordingVideo = false;
     btn.disabled = false;
     btn.textContent = prevText;
