@@ -795,6 +795,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
   });
   win.setMenuBarVisibility(false);
@@ -852,6 +853,25 @@ ipcMain.handle('save-files', async (event, files) => {
       fs.writeFileSync(path.join(dir, path.basename(f.name)), Buffer.from(base64, 'base64'));
     }
     return { ok: true, dir, count: files.length };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('save-video', async (event, file) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const name = path.basename(String((file && file.name) || 'film-story-maker-20s.webm'));
+  const res = await dialog.showSaveDialog(win, {
+    title: 'Save the 20 s video',
+    defaultPath: path.join(app.getPath('downloads'), name),
+    buttonLabel: 'Save video',
+  });
+  if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+  try {
+    const base64 = String((file && file.data) || '').replace(/^data:[^;]+;base64,/, '');
+    if (!base64) return { ok: false, error: 'Nothing to save' };
+    fs.writeFileSync(res.filePath, Buffer.from(base64, 'base64'));
+    return { ok: true, path: res.filePath, message: 'Video saved: ' + res.filePath };
   } catch (err) {
     return { ok: false, error: err.message };
   }

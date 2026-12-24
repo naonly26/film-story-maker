@@ -582,6 +582,34 @@
     }
   }
 
+  /* ---------- saving the 20 s video ---------- */
+
+  async function saveVideo(file) {
+    const FS = Plugins.Filesystem;
+    if (!FS) return { ok: false, error: 'Storage unavailable' };
+    const name = String((file && file.name) || 'film-story-maker-20s.webm').replace(/[\\/:*?"<>|]/g, '-');
+    const b64 = stripDataUrl(file && file.data);
+    const targets = [
+      ['EXTERNAL_STORAGE', 'Download/FilmStoryMaker/', 'Downloads/FilmStoryMaker'],
+      ['DOCUMENTS', 'FilmStoryMaker/', 'Documents/FilmStoryMaker'],
+    ];
+    for (const [directory, prefix, label] of targets) {
+      try {
+        await FS.writeFile({ path: prefix + name, data: b64, directory, recursive: true });
+        return { ok: true, path: label + '/' + name, message: `Video saved to ${label}/${name}` };
+      } catch (e) {}
+    }
+    try {
+      await FS.writeFile({ path: name, data: b64, directory: 'CACHE' });
+      const u = await FS.getUri({ path: name, directory: 'CACHE' });
+      const SH = Plugins.Share;
+      if (SH) await SH.share({ title: 'Film Story Maker', dialogTitle: 'Save or share your video', files: [u.uri] });
+      return { ok: true, path: 'share sheet', message: 'Choose where to save your video' };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+
   /* ---------- self-update (GitHub Releases) ---------- */
 
   const REPO = 'naonly26/film-story-maker';
@@ -711,6 +739,7 @@
 
   window.filmApp = {
     saveFiles,
+    saveVideo,
     shareImage,
     copyText,
     checkForUpdate,

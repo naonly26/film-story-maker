@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('filmApp', {
   saveFiles: (files) => ipcRenderer.invoke('save-files', files),
+  saveVideo: (file) => ipcRenderer.invoke('save-video', file),
   copyImage: (dataUrl) => ipcRenderer.invoke('copy-image', dataUrl),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
   searchTitles: (q) => ipcRenderer.invoke('search-titles', q),

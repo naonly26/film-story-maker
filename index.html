@@ -198,12 +198,16 @@
   #tileLookWrap[hidden] { display: none; }
   #tileLookWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
   .rng-val { float: right; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  #tileBlurOpts { display: flex; flex-direction: column; gap: 6px; }
+  #tileBlurOpts[hidden] { display: none; }
   #capScrimWrap[hidden] { display: none; }
+  #videoBtn[hidden], #videoHint[hidden] { display: none; }
   .cbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .cbox-grid .field { gap: 3px; }
   .cbox-grid .field input[type=number] { padding: 7px 8px; font-size: 12.5px; }
   .cbox-btn { flex: 1; }
   .cbox-btn.active { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+  .cbox-btn.off { border-style: dashed; color: var(--muted); }
   .poster-item.is-clip .pi-thumb { position: relative; }
   .poster-item.is-clip .pi-thumb::before {
     content: '▶'; position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 2px 7px; border-radius: 999px;
@@ -448,7 +452,8 @@
           <label class="field">W<input type="number" id="cbW" step="1" inputmode="numeric"></label>
           <label class="field">H<input type="number" id="cbH" step="1" inputmode="numeric"></label>
         </div>
-        <p class="note-line">Custom layout, in pixels. On the preview: drag a box's edge to move it, its corners to resize, inside to pan the still. Still 1–3 fill Box 1–3.</p>
+        <button type="button" class="ghost danger" id="cboxDelete">Delete this box</button>
+        <p class="note-line">Custom layout, in pixels. On the preview: drag a box's edge to move it, its corners to resize, inside to pan the still. Still 1–3 fill Box 1–3. Delete a box to leave its space blank, or tap a dimmed box to add it back.</p>
       </div>
     </section>
 
@@ -491,8 +496,16 @@
         <label class="field">Colour match <span id="tileMatchVal">0%</span>
           <input type="range" id="tileMatch" min="0" max="100" step="5" value="0" aria-label="Colour match">
         </label>
+        <div id="tileBlurOpts">
+          <label class="field">Backdrop light <span id="tileLightVal">45%</span>
+            <input type="range" id="tileLight" min="0" max="100" step="5" value="45" aria-label="Backdrop light">
+          </label>
+          <label class="field">Blue behind poster <span id="tileBlueVal">0%</span>
+            <input type="range" id="tileBlue" min="0" max="100" step="5" value="0" aria-label="Blue behind poster">
+          </label>
+        </div>
         <button type="button" class="mini" id="tileBest">Move poster to best colour cell</button>
-        <p class="note-line">The blur looks use the still behind the tile as their backdrop. Colour match gently blends the poster and stills' colours. Scroll or pinch the poster to zoom it inside its cell; drag the tile over another cell to move it there.</p>
+        <p class="note-line">The blur looks use the still behind the tile as their backdrop — lift Backdrop light to brighten it and add Blue behind poster to cool it down. Colour match gently blends the poster and stills' colours. Scroll or pinch the poster to zoom it inside its cell; drag the tile over another cell to move it there.</p>
       </div>
       <div id="capScrimWrap" hidden>
         <label class="check">
@@ -532,6 +545,8 @@
     <section data-panel="export">
       <h2>Export</h2>
       <p class="note-line">JPG or PNG at full canvas resolution. Carousels export every slide as a separate image.</p>
+      <button class="mini" id="videoBtn" type="button" hidden>Export 20 s video</button>
+      <p class="note-line" id="videoHint" hidden>Records this layout as a silent 20 s video: your clips play from the frame picked in their sliders and the rest stays still. Keep the window visible while it records (it takes 20 s).</p>
       <div class="field">Caption
         <textarea id="caption" rows="4" placeholder="Write a caption for your post…" spellcheck="false"></textarea>
       </div>
@@ -621,7 +636,7 @@ const CUSTOM_DEFAULT = [
   { x: 60, y: 710, w: 960, h: 500 },
   { x: 60, y: 1240, w: 960, h: 500 },
 ];
-const customBoxes = CUSTOM_DEFAULT.map((b, i) => ({ still: i, x: b.x, y: b.y, w: b.w, h: b.h }));
+const customBoxes = CUSTOM_DEFAULT.map((b, i) => ({ still: i, x: b.x, y: b.y, w: b.w, h: b.h, on: true }));
 
 const FORMATS = {
   custom: {
@@ -701,6 +716,15 @@ const FORMATS = {
       { still: 1, x: 0, y: 360, w: 1080, h: 360 },
       { still: 2, x: 0, y: 720, w: 1080, h: 360 }] }]
   },
+  square3v: {
+    group: 'More sizes',
+    label: 'Post 1:1 · vertical', sub: '1080×1920 · centred 3 grid', out: 'post-1x1-3grid-vertical', w: 1080, h: 1920,
+    posterDef: { cx: 185, cy: 960, w: 260 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 0, y: 420, w: 1080, h: 360 },
+      { still: 1, x: 0, y: 780, w: 1080, h: 360 },
+      { still: 2, x: 0, y: 1140, w: 1080, h: 360 }] }]
+  },
   landscape: {
     group: 'More sizes',
     label: 'Landscape 16:9', sub: 'YouTube · X post', out: 'landscape-16x9', w: 1920, h: 1080,
@@ -762,7 +786,14 @@ const els = {
   tileLookWrap: document.getElementById('tileLookWrap'),
   tileMatch: document.getElementById('tileMatch'),
   tileMatchVal: document.getElementById('tileMatchVal'),
+  tileBlurOpts: document.getElementById('tileBlurOpts'),
+  tileLight: document.getElementById('tileLight'),
+  tileLightVal: document.getElementById('tileLightVal'),
+  tileBlue: document.getElementById('tileBlue'),
+  tileBlueVal: document.getElementById('tileBlueVal'),
   tileBest: document.getElementById('tileBest'),
+  videoBtn: document.getElementById('videoBtn'),
+  videoHint: document.getElementById('videoHint'),
   capScrim: document.getElementById('capScrim'),
   capScrimWrap: document.getElementById('capScrimWrap'),
   backdrop: document.getElementById('backdrop'),
@@ -819,9 +850,10 @@ function setFileLabel(input, text, has) {
 }
 
 function slotForStill(k) {
-  for (const sl of curSlide().slots) if (sl.still === k) return sl;
-  for (const sd of curFormat().slides) for (const sl of sd.slots) if (sl.still === k) return sl;
-  return null;
+  let off = null;
+  for (const sl of curSlide().slots) if (sl.still === k) { if (sl.on !== false) return sl; off = sl; }
+  for (const sd of curFormat().slides) for (const sl of sd.slots) if (sl.still === k && sl.on !== false) return sl;
+  return off;
 }
 
 function placeStill(k) {
@@ -982,6 +1014,7 @@ function posterTileCell() {
   if (!poster.img || !slots.length) return null;
   let best = null, bd = Infinity;
   for (const sl of slots) {
+    if (sl.on === false) continue;
     const d = Math.hypot(sl.x + sl.w / 2 - poster.cx, sl.y + sl.h / 2 - poster.cy);
     if (d < bd) { bd = d; best = sl; }
   }
@@ -1002,6 +1035,7 @@ function setTileLook(v) {
   els.tileLook.value = TILE_LOOKS.includes(v) ? v : 'blur';
 }
 function tileIsCover() { const l = tileLook(); return l === 'cover' || l === 'covercap'; }
+function tileIsBlur() { const l = tileLook(); return l === 'blur' || l === 'blurcap'; }
 function tileHasCaption() { const l = tileLook(); return l === 'blurcap' || l === 'covercap' || l === 'cap'; }
 function tileShowsOwnStill() { return tileLook() === 'cap'; }
 function clampTileZoom(v) {
@@ -1018,12 +1052,31 @@ function setTileMatch(m) {
   const n = Math.max(0, Math.min(1, isFinite(Number(m)) ? Number(m) : 0));
   if (els.tileMatch) els.tileMatch.value = String(Math.round(n * 100));
 }
+function tileLight() {
+  const n = Number(els.tileLight ? els.tileLight.value : 45);
+  return Math.max(0, Math.min(100, isFinite(n) ? n : 45)) / 100;
+}
+function setTileLight(v) {
+  const n = Math.max(0, Math.min(1, isFinite(Number(v)) ? Number(v) : 0.45));
+  if (els.tileLight) els.tileLight.value = String(Math.round(n * 100));
+}
+function tileBlue() {
+  const n = Number(els.tileBlue ? els.tileBlue.value : 0);
+  return Math.max(0, Math.min(100, isFinite(n) ? n : 0)) / 100;
+}
+function setTileBlue(v) {
+  const n = Math.max(0, Math.min(1, isFinite(Number(v)) ? Number(v) : 0));
+  if (els.tileBlue) els.tileBlue.value = String(Math.round(n * 100));
+}
 function capScrimOn() { return !!(els.capScrim && els.capScrim.checked); }
 function syncPosterStyleUi() {
   const st = posterStyle();
   if (els.tileLookWrap) els.tileLookWrap.hidden = st !== 'tile';
+  if (els.tileBlurOpts) els.tileBlurOpts.hidden = !tileIsBlur();
   if (els.capScrimWrap) els.capScrimWrap.hidden = !(st === 'caption' || (st === 'tile' && tileLook() === 'cap'));
   if (els.tileMatchVal) els.tileMatchVal.textContent = Math.round(tileMatch() * 100) + '%';
+  if (els.tileLightVal) els.tileLightVal.textContent = Math.round(tileLight() * 100) + '%';
+  if (els.tileBlueVal) els.tileBlueVal.textContent = Math.round(tileBlue() * 100) + '%';
 }
 
 function rgbStr(col) { return `rgb(${col[0]},${col[1]},${col[2]})`; }
@@ -1061,6 +1114,7 @@ function bestTileCell() {
   const pcol = posterCol();
   let best = null, bd = Infinity;
   for (const sl of curSlide().slots) {
+    if (sl.on === false) continue;
     const s = tileCellStill(sl);
     if (!s) continue;
     const d = colDistance(pcol, colOfStill(s));
@@ -1080,7 +1134,7 @@ function moveTileToBestCell() {
 function tileHarmonyCol(sl) {
   const cols = [];
   for (const o of curSlide().slots) {
-    if (o === sl) continue;
+    if (o === sl || o.on === false) continue;
     const s = tileCellStill(o);
     if (s) cols.push(colOfStill(s));
   }
@@ -1101,6 +1155,7 @@ let customSel = 0;
 const customUi = {
   wrap: document.getElementById('customBoxes'),
   btns: [...document.querySelectorAll('.cbox-btn')],
+  del: document.getElementById('cboxDelete'),
   X: document.getElementById('cbX'), Y: document.getElementById('cbY'), W: document.getElementById('cbW'), H: document.getElementById('cbH'),
 };
 
@@ -1110,12 +1165,26 @@ function canvasPx() {
   return Math.max(0.001, (r.width ? r.width / view.width : 1) * t.k);
 }
 
+function boxActive(i) { return customBoxes[i].on !== false; }
+function activeBoxCount() { return customBoxes.filter((b, i) => b.on !== false).length; }
+
 function syncCustomUi() {
   if (!customUi.wrap) return;
   const on = !!curFormat().custom;
   if (customUi.wrap.hidden === on) customUi.wrap.hidden = !on;
   if (!on) return;
-  customUi.btns.forEach((b, i) => b.classList.toggle('active', i === customSel));
+  customUi.btns.forEach((b, i) => {
+    const act = boxActive(i);
+    const lbl = (act ? 'Box ' : '+ Box ') + (i + 1);
+    if (b.textContent !== lbl) b.textContent = lbl;
+    b.classList.toggle('active', act && i === customSel);
+    b.classList.toggle('off', !act);
+    b.title = act ? '' : 'Add this box back to the layout';
+  });
+  if (customUi.del) {
+    const only = activeBoxCount() <= 1;
+    if (customUi.del.disabled !== only) customUi.del.disabled = only;
+  }
   const sl = customBoxes[customSel];
   [[customUi.X, sl.x], [customUi.Y, sl.y], [customUi.W, sl.w], [customUi.H, sl.h]].forEach(([el, v]) => {
     if (document.activeElement !== el && el.value !== String(v)) el.value = String(v);
@@ -1123,8 +1192,20 @@ function syncCustomUi() {
 }
 
 function selectBox(i) {
-  if (customSel === i || !curFormat().custom) return;
+  if (!curFormat().custom) return;
+  const sl = customBoxes[i];
+  if (!sl) return;
+  if (sl.on === false) { sl.on = true; customSel = i; render(); return; }
+  if (customSel === i) return;
   customSel = i;
+  render();
+}
+
+function deleteBox(i) {
+  if (!curFormat().custom) return;
+  if (activeBoxCount() <= 1) { toast('Keep at least one box in the custom layout'); return; }
+  customBoxes[i].on = false;
+  if (customSel === i) customSel = Math.max(0, customBoxes.findIndex((b, k) => k !== i && b.on !== false));
   render();
 }
 
@@ -1184,7 +1265,7 @@ function boxEdgeAt(p) {
   const band = 16 / canvasPx();
   for (let i = customBoxes.length - 1; i >= 0; i--) {
     const b = customBoxes[i];
-    if (!inside(p, b)) continue;
+    if (b.on === false || !inside(p, b)) continue;
     if (b.w > band * 2 + 8 && b.h > band * 2 + 8 && inside(p, { x: b.x + band, y: b.y + band, w: b.w - band * 2, h: b.h - band * 2 })) continue;
     return i;
   }
@@ -1212,6 +1293,7 @@ function drawCustomGuides(c) {
 }
 
 customUi.btns.forEach((b, i) => b.addEventListener('click', () => selectBox(i)));
+if (customUi.del) customUi.del.addEventListener('click', () => deleteBox(customSel));
 [customUi.X, customUi.Y, customUi.W, customUi.H].forEach(el => el.addEventListener('change', applyBoxInputs));
 
 function posterBounds() {
@@ -1515,8 +1597,14 @@ function drawPosterTile(c, sl) {
       drawCover(c, img, sl.x - sl.w * 0.12, sl.y - sl.h * 0.12, sl.w * 1.24, sl.h * 1.24);
     }
     c.restore();
-    c.fillStyle = 'rgba(6,8,10,.46)';
+    const dim = 0.72 * (1 - tileLight()) + 0.04;
+    c.fillStyle = `rgba(6,8,10,${dim.toFixed(3)})`;
     c.fillRect(sl.x, sl.y, sl.w, sl.h);
+    const blue = tileBlue();
+    if (blue > 0) {
+      c.fillStyle = `rgba(26,84,200,${(0.6 * blue).toFixed(3)})`;
+      c.fillRect(sl.x, sl.y, sl.w, sl.h);
+    }
     const sc = still ? colOfStill(still) : null;
     if (m > 0) {
       const pc = posterCol();
@@ -1670,6 +1758,7 @@ const clipUi = [0, 1, 2].map(k => {
 });
 const clipHint = document.getElementById('clipHint');
 let clipRaf = null;
+let recordingVideo = false;
 
 function syncClipBars() {
   let any = false;
@@ -1694,6 +1783,10 @@ function syncClipBars() {
     if (ui.play.textContent !== lbl) ui.play.textContent = lbl;
   }
   if (clipHint && clipHint.hidden === any) clipHint.hidden = !any;
+  if (els.videoBtn) {
+    if (els.videoBtn.hidden === any) els.videoBtn.hidden = !any;
+    if (els.videoHint && els.videoHint.hidden === any) els.videoHint.hidden = !any;
+  }
 }
 
 function ensureClipLoop() {
@@ -1703,7 +1796,7 @@ function ensureClipLoop() {
 function clipLoop() {
   clipRaf = null;
   if (!stills.some(s => s && s.video)) return;
-  if (stills.some(s => s && s.video && !s.video.paused)) render(true, true);
+  if (stills.some(s => s && s.video && !s.video.paused)) render(!recordingVideo, true);
   syncClipBars();
   clipRaf = requestAnimationFrame(clipLoop);
 }
@@ -1837,6 +1930,7 @@ function reflectSources() {
   const S = curSlide();
   const out = [];
   for (const sl of S.slots) {
+    if (sl.on === false) continue;
     const s = stills[sl.still];
     if (!s) continue;
     const m = s.video || s.img;
@@ -2185,6 +2279,7 @@ function render(guides = true, frameOnly = false) {
   if (F.strip) drawFilmStripBase(ctx, F);
   const tileCell = S.poster && poster.img && posterStyle() === 'tile' ? posterTileCell() : null;
   for (const sl of S.slots) {
+    if (sl.on === false) continue;
     if (tileCell === sl && !tileShowsOwnStill()) continue;
     if (F.custom && !guides && !stills[sl.still]) continue;
     drawSlot(ctx, sl, guides);
@@ -2199,6 +2294,7 @@ function render(guides = true, frameOnly = false) {
     ctx.strokeStyle = 'rgba(255,255,255,.10)';
     ctx.lineWidth = 2;
     for (const sl of S.slots) {
+      if (sl.on === false) continue;
       if (F.custom && !stills[sl.still]) continue;
       ctx.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
     }
@@ -2229,7 +2325,7 @@ function inside(p, b) {
 }
 function slotAt(p) {
   const slots = curSlide().slots;
-  for (let i = slots.length - 1; i >= 0; i--) if (inside(p, slots[i])) return slots[i];
+  for (let i = slots.length - 1; i >= 0; i--) if (slots[i].on !== false && inside(p, slots[i])) return slots[i];
   return null;
 }
 
@@ -3209,6 +3305,8 @@ els.rating.addEventListener('input', render);
 els.posterStyle.addEventListener('change', () => { clampTileZoom(poster.zoom); clampPoster(); render(); });
 els.tileLook.addEventListener('change', () => { clampTileZoom(poster.zoom); render(); });
 els.tileMatch.addEventListener('input', () => { syncPosterStyleUi(); render(); });
+els.tileLight.addEventListener('input', () => { syncPosterStyleUi(); render(); });
+els.tileBlue.addEventListener('input', () => { syncPosterStyleUi(); render(); });
 els.tileBest.addEventListener('click', moveTileToBestCell);
 els.capScrim.addEventListener('change', () => render());
 els.backdrop.addEventListener('change', render);
@@ -3403,6 +3501,93 @@ async function shareCurrent() {
 }
 els.shareBtn.addEventListener('click', shareCurrent);
 
+/* ---------- 20 s video of the layout ---------- */
+
+const VIDEO_SECS = 20;
+
+async function exportVideo() {
+  if (recordingVideo) return;
+  const clips = stills.filter(s => s && s.video && s.video.readyState >= 2);
+  if (!clips.length) { toast('Add a clip to a still first', true); return; }
+  if (!window.MediaRecorder || !view.captureStream) { toast('Video recording is not supported on this device', true); return; }
+  const btn = els.videoBtn, prevText = btn.textContent;
+  recordingVideo = true;
+  btn.disabled = true;
+  let raf = 0, timer = 0, stream = null;
+  try {
+    for (const s of stills) if (s && s.video && !s.video.paused) s.video.pause();
+    render(false, true);
+    stream = view.captureStream(30);
+    const mimes = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    let rec = null, mime = '';
+    for (const m of mimes) {
+      if (!MediaRecorder.isTypeSupported(m)) continue;
+      try { rec = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: 8e6 }); mime = m; break; } catch (e) {}
+    }
+    if (!rec) throw new Error('No supported video format');
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const chunks = [];
+    const stopped = new Promise(res => { rec.onstop = () => res(new Blob(chunks, { type: mime.split(';')[0] })); });
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.start(250);
+    await Promise.all(clips.map(s => s.video.play().catch(() => {})));
+    ensureClipLoop();
+    const t0 = performance.now();
+    const tick = () => {
+      const el = (performance.now() - t0) / 1000;
+      const txt = `Recording video… ${Math.min(VIDEO_SECS, Math.floor(el))} / ${VIDEO_SECS} s`;
+      if (btn.textContent !== txt) btn.textContent = txt;
+      if (el < VIDEO_SECS) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    await new Promise(res => { timer = setTimeout(res, VIDEO_SECS * 1000); });
+    cancelAnimationFrame(raf); raf = 0;
+    for (const s of stills) if (s && s.video) { try { s.video.pause(); } catch (e) {} }
+    rec.stop();
+    const blob = await stopped;
+    try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    stream = null;
+    render();
+    if (!blob.size) { toast('Video recording came back empty — try again', true); return; }
+    const name = `${fileBase(curFormat(), slideIdx)}-${VIDEO_SECS}s.${ext}`;
+    toast(`Video ready (${(blob.size / 1048576).toFixed(1)} MB) — saving…`);
+    const dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = rej;
+      fr.readAsDataURL(blob);
+    });
+    if (window.filmApp && window.filmApp.saveVideo) {
+      const r = await window.filmApp.saveVideo({ name, data: dataUrl });
+      if (r && r.ok) toast(r.message || `Video saved: ${name}`);
+      else if (r && r.canceled) toast('Video export cancelled');
+      else toast('Video save failed: ' + ((r && r.error) || 'unknown error'), true);
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      toast('Video downloading…');
+    }
+  } catch (err) {
+    for (const s of stills) if (s && s.video) { try { s.video.pause(); } catch (e) {} }
+    render();
+    toast('Video export failed: ' + ((err && err.message) || err), true);
+  } finally {
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+    recordingVideo = false;
+    btn.disabled = false;
+    btn.textContent = prevText;
+    syncClipBars();
+  }
+}
+els.videoBtn.addEventListener('click', exportVideo);
+
 /* ---------- caption helper ---------- */
 
 const TAG_SETS = [
@@ -3573,7 +3758,7 @@ const presetName = document.getElementById('presetName');
 function savePresets() { try { localStorage.setItem('fsm_presets', JSON.stringify(presets)); } catch (e) {} }
 function currentLook() {
   return {
-    fmt: fmtKey, posterStyle: posterStyle(), tileLook: tileLook(), tileMatch: tileMatch(), capScrim: capScrimOn(), backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
+    fmt: fmtKey, posterStyle: posterStyle(), tileLook: tileLook(), tileMatch: tileMatch(), tileLight: tileLight(), tileBlue: tileBlue(), capScrim: capScrimOn(), backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
     ext: els.format.value,
     text: { on: overlay.on, style: overlay.style, size: overlay.size },
     wm: { on: mark.on, handle: mark.handle, corner: mark.corner },
@@ -3583,6 +3768,8 @@ function applyLook(p) {
   setPosterStyle(p.posterStyle || (p.cardStyle === false ? 'plain' : 'card'));
   setTileLook(p.tileLook || 'blur');
   setTileMatch(p.tileMatch || 0);
+  setTileLight(isFinite(p.tileLight) ? p.tileLight : 0.45);
+  setTileBlue(p.tileBlue || 0);
   els.capScrim.checked = !!p.capScrim;
   els.backdrop.value = p.backdrop && els.backdrop.querySelector(`option[value="${p.backdrop}"]`) ? p.backdrop : 'none';
   els.safeZone.checked = !!p.safeZone;
@@ -3736,8 +3923,10 @@ function collectSession() {
     posterStyle: posterStyle(),
     tileLook: tileLook(),
     tileMatch: tileMatch(),
+    tileLight: tileLight(),
+    tileBlue: tileBlue(),
     capScrim: capScrimOn(),
-    custom: { sel: customSel, boxes: customBoxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })) },
+    custom: { sel: customSel, boxes: customBoxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h, on: b.on !== false })) },
     backdrop: els.backdrop.value,
     safeZone: els.safeZone.checked,
     caption: els.caption.value,
@@ -3772,6 +3961,8 @@ async function restoreSession() {
     setPosterStyle(s.posterStyle || (s.cardStyle === false ? 'plain' : 'card'));
     setTileLook(s.tileLook || 'blur');
     setTileMatch(isFinite(s.tileMatch) ? s.tileMatch : 0);
+    setTileLight(isFinite(s.tileLight) ? s.tileLight : 0.45);
+    setTileBlue(isFinite(s.tileBlue) ? s.tileBlue : 0);
     els.capScrim.checked = !!s.capScrim;
     poster.zoom = 1;
     els.backdrop.value = s.backdrop && els.backdrop.querySelector(`option[value="${s.backdrop}"]`) ? s.backdrop : 'none';
@@ -3796,13 +3987,15 @@ async function restoreSession() {
       const W = FORMATS.custom.w, H = FORMATS.custom.h;
       for (let i = 0; i < 3; i++) {
         const b = s.custom.boxes[i], d = CUSTOM_DEFAULT[i], sl = customBoxes[i];
-        if (!b) { sl.x = d.x; sl.y = d.y; sl.w = d.w; sl.h = d.h; continue; }
+        if (!b) { sl.x = d.x; sl.y = d.y; sl.w = d.w; sl.h = d.h; sl.on = true; continue; }
+        sl.on = b.on !== false;
         sl.w = Math.max(CUSTOM_MIN, Math.min(W, Math.round(Number(b.w)) || d.w));
         sl.h = Math.max(CUSTOM_MIN, Math.min(H, Math.round(Number(b.h)) || d.h));
         sl.x = Math.max(0, Math.min(W - sl.w, Math.round(Number(b.x)) || 0));
         sl.y = Math.max(0, Math.min(H - sl.h, Math.round(Number(b.y)) || 0));
       }
       customSel = Math.max(0, Math.min(2, Math.round(Number(s.custom.sel)) || 0));
+      if (!boxActive(customSel)) customSel = Math.max(0, customBoxes.findIndex(b => b.on !== false));
     }
     pendingClipRestore = [];
     if (Array.isArray(s.stills)) {
@@ -3869,8 +4062,10 @@ document.getElementById('clearAll').addEventListener('click', () => {
   poster.zoom = 1;
   poster.col = null;
   setTileMatch(0);
+  setTileLight(0.45);
+  setTileBlue(0);
   els.capScrim.checked = false;
-  customBoxes.forEach((b, i) => { b.x = CUSTOM_DEFAULT[i].x; b.y = CUSTOM_DEFAULT[i].y; b.w = CUSTOM_DEFAULT[i].w; b.h = CUSTOM_DEFAULT[i].h; });
+  customBoxes.forEach((b, i) => { b.x = CUSTOM_DEFAULT[i].x; b.y = CUSTOM_DEFAULT[i].y; b.w = CUSTOM_DEFAULT[i].w; b.h = CUSTOM_DEFAULT[i].h; b.on = true; });
   customSel = 0;
   document.querySelectorAll('input[data-slot]').forEach(inp => {
     inp.value = '';
