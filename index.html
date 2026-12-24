@@ -192,6 +192,13 @@
   .clip-bar button:hover { border-color: var(--accent-line); color: var(--text); }
   .clip-bar input[type=range] { flex: 1; min-width: 0; height: 22px; accent-color: var(--accent); }
   .clip-time { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #customBoxes { display: flex; flex-direction: column; gap: 8px; }
+  #customBoxes[hidden] { display: none; }
+  .cbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .cbox-grid .field { gap: 3px; }
+  .cbox-grid .field input[type=number] { padding: 7px 8px; font-size: 12.5px; }
+  .cbox-btn { flex: 1; }
+  .cbox-btn.active { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
   .poster-item.is-clip .pi-thumb { position: relative; }
   .poster-item.is-clip .pi-thumb::before {
     content: '▶'; position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 2px 7px; border-radius: 999px;
@@ -424,6 +431,20 @@
       <label class="file"><span>Still 3 · bottom</span><input type="file" accept="image/*" data-slot="2"><em>empty</em></label>
       <div class="clip-bar" data-clip="2" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <p class="note-line" id="clipHint" hidden>Clips loop in the preview. Tap a clip on the preview to pause or play it, or drag its slider to pick the exact frame — exports use the frame on screen.</p>
+      <div id="customBoxes" hidden>
+        <div class="row" style="gap:6px">
+          <button type="button" class="mini cbox-btn" data-box="0" style="flex:1">Box 1</button>
+          <button type="button" class="mini cbox-btn" data-box="1" style="flex:1">Box 2</button>
+          <button type="button" class="mini cbox-btn" data-box="2" style="flex:1">Box 3</button>
+        </div>
+        <div class="cbox-grid">
+          <label class="field">X<input type="number" id="cbX" step="1" inputmode="numeric"></label>
+          <label class="field">Y<input type="number" id="cbY" step="1" inputmode="numeric"></label>
+          <label class="field">W<input type="number" id="cbW" step="1" inputmode="numeric"></label>
+          <label class="field">H<input type="number" id="cbH" step="1" inputmode="numeric"></label>
+        </div>
+        <p class="note-line">Custom layout, in pixels. On the preview: drag a box's edge to move it, its corners to resize, inside to pan the still. Still 1–3 fill Box 1–3.</p>
+      </div>
     </section>
 
     <section data-panel="poster">
@@ -443,8 +464,14 @@
         </div>
         <input type="number" id="rating" min="0" max="5" step="0.5" value="4.5" hidden>
       </div>
-      <label class="check" style="align-self:flex-start">
-        <input type="checkbox" id="cardStyle" checked> Card style
+      <label class="field">Poster style
+        <select id="posterStyle">
+          <option value="card">Card (plaque + Letterboxd)</option>
+          <option value="clean">Clean card (poster + title ★)</option>
+          <option value="caption">Slim caption (title ★, no poster)</option>
+          <option value="tile">Tile (poster fills a grid cell)</option>
+          <option value="plain">Plain poster</option>
+        </select>
       </label>
       <div id="textWrap">
         <label class="check">
@@ -562,7 +589,20 @@
 <div id="toast"></div>
 <script src="bridge.js"></script>
 <script>
+const CUSTOM_MIN = 80;
+const CUSTOM_DEFAULT = [
+  { x: 60, y: 180, w: 960, h: 500 },
+  { x: 60, y: 710, w: 960, h: 500 },
+  { x: 60, y: 1240, w: 960, h: 500 },
+];
+const customBoxes = CUSTOM_DEFAULT.map((b, i) => ({ still: i, x: b.x, y: b.y, w: b.w, h: b.h }));
+
 const FORMATS = {
+  custom: {
+    label: 'Custom · free boxes', sub: '1080×1920 · pixels', out: 'custom', w: 1080, h: 1920, custom: true,
+    posterDef: { cx: 190, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: customBoxes }]
+  },
   story3: {
     label: 'Story · 3 grid', sub: '1080×1920', out: 'story-3grid', w: 1080, h: 1920,
     posterDef: { cx: 190, cy: 960, w: 300 },
@@ -691,7 +731,7 @@ const ctx = view.getContext('2d');
 const els = {
   title: document.getElementById('title'),
   rating: document.getElementById('rating'),
-  cardStyle: document.getElementById('cardStyle'),
+  posterStyle: document.getElementById('posterStyle'),
   backdrop: document.getElementById('backdrop'),
   format: document.getElementById('format'),
   posterFile: document.getElementById('posterFile'),
@@ -844,12 +884,217 @@ function clampStill(k) {
   s.cy = midY + Math.max(-maxDy, Math.min(maxDy, s.cy - midY));
 }
 
+/* ---------- poster styles & custom layout boxes ---------- */
+
+function posterStyle() {
+  const v = els.posterStyle ? els.posterStyle.value : 'card';
+  return v === 'plain' || v === 'clean' || v === 'caption' || v === 'tile' ? v : 'card';
+}
+
+function setPosterStyle(v) {
+  const ok = ['card', 'clean', 'caption', 'tile', 'plain'];
+  els.posterStyle.value = ok.includes(v) ? v : 'card';
+}
+
+function posterTitleFit(c, text, maxW, startSize, minSize) {
+  let size = startSize;
+  c.font = `bold ${size}px Arial, sans-serif`;
+  while (c.measureText(text).width > maxW && size > minSize) {
+    size -= 0.5;
+    c.font = `bold ${size}px Arial, sans-serif`;
+  }
+  let txt = text;
+  if (c.measureText(txt).width > maxW) {
+    while (txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1);
+    txt += '…';
+  }
+  return { size, txt };
+}
+
+function cleanLayout(c, W, maxW) {
+  const s = W / CARD_BASE_W;
+  const pw = W, ph = W * (CARD_PH / CARD_PW);
+  const title = els.title.value.trim();
+  let tw = 0, txt = '', fsize = 23 * s;
+  if (title) {
+    const t = posterTitleFit(c, title, maxW, fsize, 10 * s);
+    fsize = t.size; txt = t.txt;
+    tw = Math.min(maxW, c.measureText(txt).width);
+  }
+  const strip = 78 * s;
+  return { s, pw, ph, tw, txt, fsize, strip, w: Math.max(pw, tw), h: ph + strip };
+}
+
+function captionLayout(c, W, maxW) {
+  const s = W / CARD_BASE_W;
+  const title = els.title.value.trim();
+  let tw = 0, txt = '', fsize = 26 * s;
+  if (title) {
+    const t = posterTitleFit(c, title, maxW, fsize, 11 * s);
+    fsize = t.size; txt = t.txt;
+    tw = Math.min(maxW, c.measureText(txt).width);
+  }
+  const starR = 10 * s, starGap = 26 * s;
+  const starsW = starGap * 4 + starR * 2;
+  const gap = 8 * s;
+  const textH = title ? fsize + 5 * s : 0;
+  const starsCy = textH + (title ? gap : 0) + starR;
+  return { s, tw, txt, fsize, starR, starsW, starsCy, w: Math.max(tw, starsW, 40 * s), h: starsCy + starR };
+}
+
+function posterTileCell() {
+  const slots = curSlide().slots;
+  if (!poster.img || !slots.length) return null;
+  let best = null, bd = Infinity;
+  for (const sl of slots) {
+    const d = Math.hypot(sl.x + sl.w / 2 - poster.cx, sl.y + sl.h / 2 - poster.cy);
+    if (d < bd) { bd = d; best = sl; }
+  }
+  return best;
+}
+
+function snapPosterTile() {
+  const cell = posterTileCell();
+  if (cell) { poster.cx = cell.x + cell.w / 2; poster.cy = cell.y + cell.h / 2; }
+}
+
+let customSel = 0;
+const customUi = {
+  wrap: document.getElementById('customBoxes'),
+  btns: [...document.querySelectorAll('.cbox-btn')],
+  X: document.getElementById('cbX'), Y: document.getElementById('cbY'), W: document.getElementById('cbW'), H: document.getElementById('cbH'),
+};
+
+function canvasPx() {
+  const r = view.getBoundingClientRect();
+  const t = viewTransform(curFormat());
+  return Math.max(0.001, (r.width ? r.width / view.width : 1) * t.k);
+}
+
+function syncCustomUi() {
+  if (!customUi.wrap) return;
+  const on = !!curFormat().custom;
+  if (customUi.wrap.hidden === on) customUi.wrap.hidden = !on;
+  if (!on) return;
+  customUi.btns.forEach((b, i) => b.classList.toggle('active', i === customSel));
+  const sl = customBoxes[customSel];
+  [[customUi.X, sl.x], [customUi.Y, sl.y], [customUi.W, sl.w], [customUi.H, sl.h]].forEach(([el, v]) => {
+    if (document.activeElement !== el && el.value !== String(v)) el.value = String(v);
+  });
+}
+
+function selectBox(i) {
+  if (customSel === i || !curFormat().custom) return;
+  customSel = i;
+  render();
+}
+
+function moveBox(i, nx, ny) {
+  const sl = customBoxes[i];
+  const dx = nx - sl.x, dy = ny - sl.y;
+  if (!dx && !dy) return;
+  sl.x = nx; sl.y = ny;
+  const s = stills[sl.still];
+  if (s) { s.cx += dx; s.cy += dy; }
+  render();
+}
+
+function resizeBox(drag, p) {
+  const F = curFormat();
+  const sl = customBoxes[drag.idx];
+  const dx = Math.round(p.x - drag.sx), dy = Math.round(p.y - drag.sy);
+  let x = drag.x, y = drag.y, w = drag.w, h = drag.h;
+  if (drag.handle.includes('e')) w = Math.max(CUSTOM_MIN, Math.min(F.w - x, w + dx));
+  if (drag.handle.includes('s')) h = Math.max(CUSTOM_MIN, Math.min(F.h - y, h + dy));
+  if (drag.handle.includes('w')) { const nx = Math.max(0, Math.min(x + w - CUSTOM_MIN, x + dx)); w = x + w - nx; x = nx; }
+  if (drag.handle.includes('n')) { const ny = Math.max(0, Math.min(y + h - CUSTOM_MIN, y + dy)); h = y + h - ny; y = ny; }
+  const s = stills[sl.still];
+  if (s) { s.cx += (x + w / 2) - (drag.x + drag.w / 2); s.cy += (y + h / 2) - (drag.y + drag.h / 2); }
+  sl.x = x; sl.y = y; sl.w = w; sl.h = h;
+  if (s) clampStill(sl.still);
+  render();
+}
+
+function applyBoxInputs() {
+  if (!curFormat().custom) return;
+  const F = curFormat();
+  const sl = customBoxes[customSel];
+  const num = (el, def) => { const v = Math.round(parseFloat(el.value)); return isFinite(v) ? v : def; };
+  const x = Math.max(0, Math.min(F.w - CUSTOM_MIN, num(customUi.X, sl.x)));
+  const y = Math.max(0, Math.min(F.h - CUSTOM_MIN, num(customUi.Y, sl.y)));
+  const w = Math.max(CUSTOM_MIN, Math.min(F.w - x, num(customUi.W, sl.w)));
+  const h = Math.max(CUSTOM_MIN, Math.min(F.h - y, num(customUi.H, sl.h)));
+  const s = stills[sl.still];
+  if (s) { s.cx += (x + w / 2) - (sl.x + sl.w / 2); s.cy += (y + h / 2) - (sl.y + sl.h / 2); }
+  sl.x = x; sl.y = y; sl.w = w; sl.h = h;
+  if (s) clampStill(sl.still);
+  render();
+}
+
+function boxHandleAt(p) {
+  if (!curFormat().custom) return null;
+  const sl = customBoxes[customSel];
+  const half = 10 / canvasPx();
+  const pts = [['nw', sl.x, sl.y], ['ne', sl.x + sl.w, sl.y], ['sw', sl.x, sl.y + sl.h], ['se', sl.x + sl.w, sl.y + sl.h]];
+  for (const [name, hx, hy] of pts) if (Math.abs(p.x - hx) <= half && Math.abs(p.y - hy) <= half) return { idx: customSel, handle: name };
+  return null;
+}
+
+function boxEdgeAt(p) {
+  if (!curFormat().custom) return -1;
+  const band = 16 / canvasPx();
+  for (let i = customBoxes.length - 1; i >= 0; i--) {
+    const b = customBoxes[i];
+    if (!inside(p, b)) continue;
+    if (b.w > band * 2 + 8 && b.h > band * 2 + 8 && inside(p, { x: b.x + band, y: b.y + band, w: b.w - band * 2, h: b.h - band * 2 })) continue;
+    return i;
+  }
+  return -1;
+}
+
+function drawCustomGuides(c) {
+  const ck = canvasPx();
+  const sl = customBoxes[customSel];
+  c.save();
+  c.strokeStyle = '#3AD6BE';
+  c.lineWidth = 2.5 / ck;
+  c.strokeRect(sl.x, sl.y, sl.w, sl.h);
+  const hs = 12 / ck;
+  c.fillStyle = '#3AD6BE';
+  c.strokeStyle = 'rgba(6,10,12,.9)';
+  c.lineWidth = 1.5 / ck;
+  for (const [hx, hy] of [[sl.x, sl.y], [sl.x + sl.w, sl.y], [sl.x, sl.y + sl.h], [sl.x + sl.w, sl.y + sl.h]]) {
+    c.beginPath();
+    c.rect(hx - hs / 2, hy - hs / 2, hs, hs);
+    c.fill();
+    c.stroke();
+  }
+  c.restore();
+}
+
+customUi.btns.forEach((b, i) => b.addEventListener('click', () => selectBox(i)));
+[customUi.X, customUi.Y, customUi.W, customUi.H].forEach(el => el.addEventListener('change', applyBoxInputs));
+
 function posterBounds() {
   if (!poster.img) return null;
+  const st = posterStyle();
+  const F = curFormat();
+  if (st === 'tile') {
+    const cell = posterTileCell();
+    return cell ? { x: cell.x, y: cell.y, w: cell.w, h: cell.h } : null;
+  }
   const W = poster.w, s = W / CARD_BASE_W;
-  if (els.cardStyle.checked) {
+  if (st === 'card') {
     const H = CARD_BASE_H * s;
     return { x: poster.cx - W / 2, y: poster.cy - H / 2, w: W, h: H };
+  }
+  if (st === 'clean') {
+    const L = cleanLayout(ctx, W, F.w * 0.86);
+    return { x: poster.cx - L.w / 2, y: poster.cy - L.h / 2, w: L.w, h: L.h };
+  }
+  if (st === 'caption') {
+    const L = captionLayout(ctx, W, F.w * 0.86);
+    return { x: poster.cx - L.w / 2, y: poster.cy - L.h / 2, w: L.w, h: L.h };
   }
   const pw = CARD_PW * s, ph = CARD_PH * s;
   return { x: poster.cx - pw / 2, y: poster.cy - ph / 2, w: pw, h: ph };
@@ -857,6 +1102,7 @@ function posterBounds() {
 
 function clampPoster() {
   const F = curFormat();
+  if (posterStyle() === 'tile') { snapPosterTile(); return; }
   let b = posterBounds();
   if (!b) return;
   if (b.w >= F.w) poster.cx = F.w / 2;
@@ -933,11 +1179,128 @@ function drawLetterboxd(c, cx, cy, s) {
   c.fillText(label, x + dotsW + gap, cy + 1 * s);
 }
 
+function drawCleanPoster(c) {
+  const F = curFormat();
+  const L = cleanLayout(c, poster.w, F.w * 0.86);
+  const s = L.s;
+  const x = poster.cx - L.pw / 2, y = poster.cy - L.h / 2;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.55)';
+  c.shadowBlur = 22 * s;
+  c.shadowOffsetY = 8 * s;
+  c.beginPath();
+  c.roundRect(x, y, L.pw, L.ph, 10 * s);
+  c.fillStyle = '#10141a';
+  c.fill();
+  c.restore();
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, L.pw, L.ph, 10 * s);
+  c.clip();
+  drawCover(c, poster.img, x, y, L.pw, L.ph);
+  c.restore();
+  c.save();
+  c.lineWidth = Math.max(1, 1.5 * s);
+  c.strokeStyle = 'rgba(255,255,255,.16)';
+  c.beginPath();
+  c.roundRect(x, y, L.pw, L.ph, 10 * s);
+  c.stroke();
+  c.restore();
+  const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
+  const ty = y + L.ph;
+  if (L.txt) {
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.8)';
+    c.shadowBlur = 14 * s;
+    c.shadowOffsetY = 3 * s;
+    c.font = `bold ${L.fsize}px Arial, sans-serif`;
+    c.fillStyle = '#fff';
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.fillText(L.txt, poster.cx, ty + L.fsize * 1.12);
+    c.restore();
+  }
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.75)';
+  c.shadowBlur = 10 * s;
+  c.shadowOffsetY = 2 * s;
+  drawStars(c, poster.cx, ty + (L.txt ? L.fsize * 1.12 + 24 * s : 26 * s), rating, s);
+  c.restore();
+}
+
+function drawCaptionPoster(c) {
+  const F = curFormat();
+  const L = captionLayout(c, poster.w, F.w * 0.86);
+  const s = L.s;
+  const top = poster.cy - L.h / 2;
+  const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
+  if (L.txt) {
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.8)';
+    c.shadowBlur = 14 * s;
+    c.shadowOffsetY = 3 * s;
+    c.font = `bold ${L.fsize}px Arial, sans-serif`;
+    c.fillStyle = '#F7F4EE';
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.fillText(L.txt, poster.cx, top + L.fsize);
+    c.restore();
+  }
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.75)';
+  c.shadowBlur = 10 * s;
+  c.shadowOffsetY = 2 * s;
+  drawStars(c, poster.cx, top + L.starsCy, rating, s);
+  c.restore();
+}
+
+function drawPosterTile(c, sl) {
+  const img = poster.img;
+  const r = (img.naturalWidth || 2) / (img.naturalHeight || 3);
+  const unit = Math.min(sl.w, sl.h);
+  c.save();
+  c.beginPath();
+  c.rect(sl.x, sl.y, sl.w, sl.h);
+  c.clip();
+  c.save();
+  c.filter = `blur(${Math.round(unit * 0.07)}px)`;
+  c.globalAlpha = 0.9;
+  drawCover(c, img, sl.x - sl.w * 0.12, sl.y - sl.h * 0.12, sl.w * 1.24, sl.h * 1.24);
+  c.restore();
+  c.fillStyle = 'rgba(6,8,10,.42)';
+  c.fillRect(sl.x, sl.y, sl.w, sl.h);
+  const pad = Math.round(unit * 0.075);
+  let ph = sl.h - pad * 2, pw = ph * r;
+  if (pw > sl.w - pad * 2) { pw = sl.w - pad * 2; ph = pw / r; }
+  const px = sl.x + (sl.w - pw) / 2, py = sl.y + (sl.h - ph) / 2;
+  const rad = Math.min(pw, ph) * 0.035;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.6)';
+  c.shadowBlur = unit * 0.06;
+  c.shadowOffsetY = unit * 0.02;
+  c.beginPath();
+  c.roundRect(px, py, pw, ph, rad);
+  c.fillStyle = '#10141a';
+  c.fill();
+  c.restore();
+  c.save();
+  c.beginPath();
+  c.roundRect(px, py, pw, ph, rad);
+  c.clip();
+  c.drawImage(img, px, py, pw, ph);
+  c.restore();
+  c.restore();
+}
+
 function drawPoster(c) {
   if (!poster.img) return;
+  const st = posterStyle();
+  if (st === 'tile') return;
+  if (st === 'clean') { drawCleanPoster(c); return; }
+  if (st === 'caption') { drawCaptionPoster(c); return; }
   const W = poster.w, s = W / CARD_BASE_W;
   const pw = CARD_PW * s, ph = CARD_PH * s;
-  if (els.cardStyle.checked) {
+  if (st === 'card') {
     const H = CARD_BASE_H * s;
     const x = poster.cx - W / 2, y = poster.cy - H / 2;
     c.save();
@@ -1549,21 +1912,32 @@ function render(guides = true, frameOnly = false) {
   const t = viewTransform(F);
   ctx.setTransform(t.k, 0, 0, t.k, t.ox, t.oy);
   if (F.strip) drawFilmStripBase(ctx, F);
-  for (const sl of S.slots) drawSlot(ctx, sl, guides);
+  const tileCell = S.poster && poster.img && posterStyle() === 'tile' ? posterTileCell() : null;
+  for (const sl of S.slots) {
+    if (tileCell === sl) continue;
+    if (F.custom && !guides && !stills[sl.still]) continue;
+    drawSlot(ctx, sl, guides);
+  }
+  if (tileCell) drawPosterTile(ctx, tileCell);
   if (F.strip) drawFilmStripEdges(ctx, S);
-  if (S.poster) drawPoster(ctx);
+  if (S.poster && posterStyle() !== 'tile') drawPoster(ctx);
   drawOverlay(ctx, F);
   drawWatermark(ctx, F);
   if (guides) {
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,.10)';
     ctx.lineWidth = 2;
-    for (const sl of S.slots) ctx.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
+    for (const sl of S.slots) {
+      if (F.custom && !stills[sl.still]) continue;
+      ctx.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
+    }
     ctx.restore();
+    if (F.custom) drawCustomGuides(ctx);
     if (els.safeZone && els.safeZone.checked && isStoryFmt(F)) drawSafeZones(F);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   syncClipBars();
+  syncCustomUi();
   if (!frameOnly) {
     syncCaption();
     scheduleSave();
@@ -1582,7 +1956,9 @@ function inside(p, b) {
   return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 }
 function slotAt(p) {
-  return curSlide().slots.find(sl => inside(p, sl)) || null;
+  const slots = curSlide().slots;
+  for (let i = slots.length - 1; i >= 0; i--) if (inside(p, slots[i])) return slots[i];
+  return null;
 }
 
 let drag = null;
@@ -1593,7 +1969,7 @@ function pinchTarget(p) {
   const S = curSlide();
   if (overlay.on && overlayBox && inside(p, overlayBox)) return { type: 'overlay' };
   const b = S.poster ? posterBounds() : null;
-  if (b && inside(p, b) && poster.img) return { type: 'poster' };
+  if (b && inside(p, b) && poster.img) return posterStyle() === 'tile' ? null : { type: 'poster' };
   const sl = slotAt(p);
   if (sl && stills[sl.still]) return { type: 'still', idx: sl.still };
   return null;
@@ -1623,12 +1999,33 @@ view.addEventListener('pointerdown', e => {
     return;
   }
   const S = curSlide();
+  if (curFormat().custom) {
+    const hnd = boxHandleAt(p);
+    if (hnd) {
+      selectBox(hnd.idx);
+      const sl = customBoxes[hnd.idx];
+      drag = { type: 'box-resize', idx: hnd.idx, handle: hnd.handle, sx: p.x, sy: p.y, x: sl.x, y: sl.y, w: sl.w, h: sl.h };
+      view.style.cursor = (hnd.handle === 'nw' || hnd.handle === 'se') ? 'nwse-resize' : 'nesw-resize';
+      try { view.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    const bi = boxEdgeAt(p);
+    if (bi >= 0) {
+      selectBox(bi);
+      const sl = customBoxes[bi];
+      drag = { type: 'box-move', idx: bi, dx: p.x - sl.x, dy: p.y - sl.y };
+      view.style.cursor = 'grabbing';
+      try { view.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+  }
   const b = S.poster ? posterBounds() : null;
-  if (b && inside(p, b)) {
+  if (b && inside(p, b) && poster.img) {
     drag = { type: 'poster', dx: p.x - poster.cx, dy: p.y - poster.cy };
   } else {
     const sl = slotAt(p);
     if (sl) {
+      if (curFormat().custom) selectBox(sl.still);
       const s = stills[sl.still];
       if (s) drag = { type: 'still', idx: sl.still, sx: p.x, sy: p.y, cx: s.cx, cy: s.cy, video: !!s.video, moved: false };
       else document.querySelector(`input[data-slot="${sl.still}"]`).click();
@@ -1675,6 +2072,11 @@ view.addEventListener('pointermove', e => {
   if (!drag) {
     const S = curSlide();
     if (overlay.on && overlayBox && inside(p, overlayBox)) { view.style.cursor = 'move'; return; }
+    if (curFormat().custom) {
+      const hnd = boxHandleAt(p);
+      if (hnd) { view.style.cursor = (hnd.handle === 'nw' || hnd.handle === 'se') ? 'nwse-resize' : 'nesw-resize'; return; }
+      if (boxEdgeAt(p) >= 0) { view.style.cursor = 'move'; return; }
+    }
     const b = S.poster ? posterBounds() : null;
     if (b && inside(p, b)) view.style.cursor = 'move';
     else {
@@ -1683,14 +2085,23 @@ view.addEventListener('pointermove', e => {
     }
     return;
   }
-  if (drag.type === 'overlay') {
+  if (drag.type === 'box-move') {
+    const F = curFormat(), sl = customBoxes[drag.idx];
+    moveBox(drag.idx, Math.round(Math.max(0, Math.min(F.w - sl.w, p.x - drag.dx))), Math.round(Math.max(0, Math.min(F.h - sl.h, p.y - drag.dy))));
+  } else if (drag.type === 'box-resize') {
+    resizeBox(drag, p);
+  } else if (drag.type === 'overlay') {
     const F = curFormat();
     overlay.fx = Math.max(0.02, Math.min(0.98, (p.x - drag.dx) / F.w));
     overlay.fy = Math.max(0.02, Math.min(0.98, (p.y - drag.dy) / F.h));
   } else if (drag.type === 'poster') {
     poster.cx = p.x - drag.dx;
     poster.cy = p.y - drag.dy;
-    clampPoster();
+    if (posterStyle() === 'tile') {
+      const F = curFormat();
+      poster.cx = Math.max(0, Math.min(F.w, poster.cx));
+      poster.cy = Math.max(0, Math.min(F.h, poster.cy));
+    } else clampPoster();
   } else {
     const s = stills[drag.idx];
     if (!drag.moved) {
@@ -1707,12 +2118,14 @@ view.addEventListener('pointermove', e => {
 
 function endDrag(e) {
   const clickClip = drag && drag.type === 'still' && drag.video && !drag.moved && (!e || e.type !== 'pointercancel') ? drag.idx : -1;
+  const wasPoster = !!(drag && drag.type === 'poster');
   if (e && e.pointerId !== undefined) {
     touches.delete(e.pointerId);
     if (pinch && touches.size < 2) pinch = null;
   }
   drag = null;
   view.style.cursor = 'default';
+  if (wasPoster && posterStyle() === 'tile') { snapPosterTile(); render(); }
   if (clickClip >= 0) toggleClip(clickClip);
 }
 view.addEventListener('pointerup', endDrag);
@@ -1730,6 +2143,7 @@ view.addEventListener('wheel', e => {
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b)) {
+    if (posterStyle() === 'tile') return;
     poster.w = Math.max(140, Math.min(760, poster.w * dir));
     clampPoster();
     render();
@@ -1756,7 +2170,7 @@ view.addEventListener('drop', e => {
   const p = toCanvas(e);
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
-  if (b && inside(p, b)) { loadPoster(file); return; }
+  if (b && inside(p, b)) { if (posterStyle() !== 'tile') loadPoster(file); return; }
   const sl = slotAt(p);
   if (sl) loadStill(sl.still, file);
 });
@@ -2504,7 +2918,7 @@ posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) c
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterModal.hidden) closePosterModal(); });
 
 els.rating.addEventListener('input', render);
-els.cardStyle.addEventListener('change', () => { clampPoster(); render(); });
+els.posterStyle.addEventListener('change', () => { clampPoster(); render(); });
 els.backdrop.addEventListener('change', render);
 
 function updateExportLabel() {
@@ -2867,14 +3281,14 @@ const presetName = document.getElementById('presetName');
 function savePresets() { try { localStorage.setItem('fsm_presets', JSON.stringify(presets)); } catch (e) {} }
 function currentLook() {
   return {
-    fmt: fmtKey, cardStyle: els.cardStyle.checked, backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
+    fmt: fmtKey, posterStyle: posterStyle(), backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
     ext: els.format.value,
     text: { on: overlay.on, style: overlay.style, size: overlay.size },
     wm: { on: mark.on, handle: mark.handle, corner: mark.corner },
   };
 }
 function applyLook(p) {
-  els.cardStyle.checked = p.cardStyle !== false;
+  setPosterStyle(p.posterStyle || (p.cardStyle === false ? 'plain' : 'card'));
   els.backdrop.value = p.backdrop && els.backdrop.querySelector(`option[value="${p.backdrop}"]`) ? p.backdrop : 'none';
   els.safeZone.checked = !!p.safeZone;
   if (p.text) {
@@ -3024,7 +3438,8 @@ function collectSession() {
     ext: els.format.value,
     title: els.title.value,
     rating: els.rating.value,
-    cardStyle: els.cardStyle.checked,
+    posterStyle: posterStyle(),
+    custom: { sel: customSel, boxes: customBoxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })) },
     backdrop: els.backdrop.value,
     safeZone: els.safeZone.checked,
     caption: els.caption.value,
@@ -3056,7 +3471,7 @@ async function restoreSession() {
   try {
     els.title.value = String(s.title || '');
     els.rating.value = s.rating !== undefined ? String(s.rating) : '4.5';
-    els.cardStyle.checked = s.cardStyle !== false;
+    setPosterStyle(s.posterStyle || (s.cardStyle === false ? 'plain' : 'card'));
     els.backdrop.value = s.backdrop && els.backdrop.querySelector(`option[value="${s.backdrop}"]`) ? s.backdrop : 'none';
     els.safeZone.checked = !!s.safeZone;
     els.format.value = s.ext === 'png' ? 'png' : 'jpg';
@@ -3075,6 +3490,18 @@ async function restoreSession() {
     els.caption.value = s.caption || '';
     renderStarPick();
     setFormat(FORMATS[s.fmt] ? s.fmt : 'story3');
+    if (s.custom && Array.isArray(s.custom.boxes)) {
+      const W = FORMATS.custom.w, H = FORMATS.custom.h;
+      for (let i = 0; i < 3; i++) {
+        const b = s.custom.boxes[i], d = CUSTOM_DEFAULT[i], sl = customBoxes[i];
+        if (!b) { sl.x = d.x; sl.y = d.y; sl.w = d.w; sl.h = d.h; continue; }
+        sl.w = Math.max(CUSTOM_MIN, Math.min(W, Math.round(Number(b.w)) || d.w));
+        sl.h = Math.max(CUSTOM_MIN, Math.min(H, Math.round(Number(b.h)) || d.h));
+        sl.x = Math.max(0, Math.min(W - sl.w, Math.round(Number(b.x)) || 0));
+        sl.y = Math.max(0, Math.min(H - sl.h, Math.round(Number(b.y)) || 0));
+      }
+      customSel = Math.max(0, Math.min(2, Math.round(Number(s.custom.sel)) || 0));
+    }
     pendingClipRestore = [];
     if (Array.isArray(s.stills)) {
       for (let k = 0; k < 3; k++) {
@@ -3134,6 +3561,8 @@ document.getElementById('clearAll').addEventListener('click', () => {
   poster.cx = curFormat().posterDef.cx;
   poster.cy = curFormat().posterDef.cy;
   poster.w = curFormat().posterDef.w;
+  customBoxes.forEach((b, i) => { b.x = CUSTOM_DEFAULT[i].x; b.y = CUSTOM_DEFAULT[i].y; b.w = CUSTOM_DEFAULT[i].w; b.h = CUSTOM_DEFAULT[i].h; });
+  customSel = 0;
   document.querySelectorAll('input[data-slot]').forEach(inp => {
     inp.value = '';
     setFileLabel(inp, 'empty', false);
