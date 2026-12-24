@@ -194,6 +194,8 @@
   .clip-time { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #customBoxes { display: flex; flex-direction: column; gap: 8px; }
   #customBoxes[hidden] { display: none; }
+  #tileLookWrap { display: flex; flex-direction: column; gap: 6px; }
+  #tileLookWrap[hidden] { display: none; }
   .cbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .cbox-grid .field { gap: 3px; }
   .cbox-grid .field input[type=number] { padding: 7px 8px; font-size: 12.5px; }
@@ -473,6 +475,17 @@
           <option value="plain">Plain poster</option>
         </select>
       </label>
+      <div id="tileLookWrap" hidden>
+        <label class="field">Tile look
+          <select id="tileLook">
+            <option value="blur">Poster on blurred poster</option>
+            <option value="blurcap">Poster on blur + title ★</option>
+            <option value="cover">Full-bleed poster</option>
+            <option value="covercap">Full-bleed + title ★</option>
+          </select>
+        </label>
+        <p class="note-line">Scroll or pinch the poster on the preview to zoom it inside its cell; drag the tile over another cell to move it there.</p>
+      </div>
       <div id="textWrap">
         <label class="check">
           <input type="checkbox" id="textOn"> Text on image
@@ -732,6 +745,8 @@ const els = {
   title: document.getElementById('title'),
   rating: document.getElementById('rating'),
   posterStyle: document.getElementById('posterStyle'),
+  tileLook: document.getElementById('tileLook'),
+  tileLookWrap: document.getElementById('tileLookWrap'),
   backdrop: document.getElementById('backdrop'),
   format: document.getElementById('format'),
   posterFile: document.getElementById('posterFile'),
@@ -756,7 +771,7 @@ const els = {
 const titleList = document.getElementById('titleList');
 
 const stills = [null, null, null];
-const poster = { img: null, cx: 190, cy: 960, w: 300 };
+const poster = { img: null, cx: 190, cy: 960, w: 300, zoom: 1 };
 const overlay = { on: false, text: '', style: 'quote', size: 'md', fx: 0.5, fy: 0.82, scale: 1 };
 const mark = { on: false, handle: '', corner: 'br' };
 let overlayBox = null;
@@ -956,6 +971,26 @@ function posterTileCell() {
 function snapPosterTile() {
   const cell = posterTileCell();
   if (cell) { poster.cx = cell.x + cell.w / 2; poster.cy = cell.y + cell.h / 2; }
+}
+
+const TILE_LOOKS = ['blur', 'blurcap', 'cover', 'covercap'];
+function tileLook() {
+  const v = els.tileLook ? els.tileLook.value : 'blur';
+  return TILE_LOOKS.includes(v) ? v : 'blur';
+}
+function setTileLook(v) {
+  els.tileLook.value = TILE_LOOKS.includes(v) ? v : 'blur';
+}
+function tileIsCover() { const l = tileLook(); return l === 'cover' || l === 'covercap'; }
+function tileHasCaption() { const l = tileLook(); return l === 'blurcap' || l === 'covercap'; }
+function clampTileZoom(v) {
+  const lo = tileIsCover() ? 1 : 0.5, hi = 3;
+  const n = Number(v);
+  poster.zoom = Math.max(lo, Math.min(hi, isFinite(n) && n > 0 ? n : 1));
+  return poster.zoom;
+}
+function syncPosterStyleUi() {
+  if (els.tileLookWrap) els.tileLookWrap.hidden = posterStyle() !== 'tile';
 }
 
 let customSel = 0;
@@ -1254,41 +1289,103 @@ function drawCaptionPoster(c) {
   c.restore();
 }
 
+function tileCaptionMetrics(c, sl, unit) {
+  const title = els.title.value.trim();
+  const fs = Math.max(14, unit * 0.055);
+  let txt = '', size = fs;
+  if (title) {
+    const t = posterTitleFit(c, title, sl.w - unit * 0.14, fs, fs * 0.5);
+    size = t.size; txt = t.txt;
+  }
+  const starS = unit * 0.0021;
+  const titleH = txt ? size * 1.08 : 0;
+  const gap = txt ? unit * 0.028 : 0;
+  const starsH = 20 * starS;
+  const padB = unit * 0.06, padT = unit * 0.045;
+  return { txt, size, starS, titleH, gap, starsH, padT, h: padT + titleH + gap + starsH + padB };
+}
+
+function drawTileCaption(c, sl, unit, top, withShadow) {
+  const M = tileCaptionMetrics(c, sl, unit);
+  const cx = sl.x + sl.w / 2;
+  const title = els.title.value.trim();
+  const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
+  let y = top + M.padT;
+  c.save();
+  if (withShadow) {
+    c.shadowColor = 'rgba(0,0,0,.85)';
+    c.shadowBlur = unit * 0.035;
+    c.shadowOffsetY = unit * 0.008;
+  }
+  if (M.txt) {
+    c.font = `bold ${M.size}px Arial, sans-serif`;
+    c.fillStyle = '#fff';
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.fillText(M.txt, cx, y + M.size * 0.92);
+    y += M.titleH + M.gap;
+  }
+  drawStars(c, cx, y + M.starsH / 2, rating, M.starS);
+  c.restore();
+}
+
 function drawPosterTile(c, sl) {
   const img = poster.img;
-  const r = (img.naturalWidth || 2) / (img.naturalHeight || 3);
+  const look = tileLook();
+  const cover = tileIsCover(), cap = tileHasCaption();
   const unit = Math.min(sl.w, sl.h);
+  const iw = img.naturalWidth || 2, ih = img.naturalHeight || 2;
+  const r = iw / ih;
+  const z = clampTileZoom(poster.zoom);
+  const cx = sl.x + sl.w / 2, cy = sl.y + sl.h / 2;
+  const M = cap ? tileCaptionMetrics(c, sl, unit) : null;
   c.save();
   c.beginPath();
   c.rect(sl.x, sl.y, sl.w, sl.h);
   c.clip();
-  c.save();
-  c.filter = `blur(${Math.round(unit * 0.07)}px)`;
-  c.globalAlpha = 0.9;
-  drawCover(c, img, sl.x - sl.w * 0.12, sl.y - sl.h * 0.12, sl.w * 1.24, sl.h * 1.24);
-  c.restore();
-  c.fillStyle = 'rgba(6,8,10,.42)';
-  c.fillRect(sl.x, sl.y, sl.w, sl.h);
-  const pad = Math.round(unit * 0.075);
-  let ph = sl.h - pad * 2, pw = ph * r;
-  if (pw > sl.w - pad * 2) { pw = sl.w - pad * 2; ph = pw / r; }
-  const px = sl.x + (sl.w - pw) / 2, py = sl.y + (sl.h - ph) / 2;
-  const rad = Math.min(pw, ph) * 0.035;
-  c.save();
-  c.shadowColor = 'rgba(0,0,0,.6)';
-  c.shadowBlur = unit * 0.06;
-  c.shadowOffsetY = unit * 0.02;
-  c.beginPath();
-  c.roundRect(px, py, pw, ph, rad);
-  c.fillStyle = '#10141a';
-  c.fill();
-  c.restore();
-  c.save();
-  c.beginPath();
-  c.roundRect(px, py, pw, ph, rad);
-  c.clip();
-  c.drawImage(img, px, py, pw, ph);
-  c.restore();
+  if (cover) {
+    drawCover(c, img, cx - sl.w * z / 2, cy - sl.h * z / 2, sl.w * z, sl.h * z);
+    if (M) {
+      const gy = sl.y + sl.h - M.h;
+      const grad = c.createLinearGradient(0, gy, 0, sl.y + sl.h);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.45, 'rgba(0,0,0,.62)');
+      grad.addColorStop(1, 'rgba(0,0,0,.86)');
+      c.fillStyle = grad;
+      c.fillRect(sl.x, gy, sl.w, M.h);
+    }
+  } else {
+    c.save();
+    c.filter = `blur(${Math.round(unit * 0.07)}px)`;
+    c.globalAlpha = 0.9;
+    drawCover(c, img, sl.x - sl.w * 0.12, sl.y - sl.h * 0.12, sl.w * 1.24, sl.h * 1.24);
+    c.restore();
+    c.fillStyle = 'rgba(6,8,10,.46)';
+    c.fillRect(sl.x, sl.y, sl.w, sl.h);
+    const areaH = sl.h - (M ? M.h : 0);
+    const pad = Math.round(unit * 0.075);
+    let ph = areaH - pad * 2, pw = ph * r;
+    if (pw > sl.w - pad * 2) { pw = sl.w - pad * 2; ph = pw / r; }
+    pw *= z; ph *= z;
+    const px = cx - pw / 2, py = sl.y + areaH / 2 - ph / 2;
+    const rad = Math.min(pw, ph) * 0.035;
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.6)';
+    c.shadowBlur = unit * 0.06;
+    c.shadowOffsetY = unit * 0.02;
+    c.beginPath();
+    c.roundRect(px, py, pw, ph, rad);
+    c.fillStyle = '#10141a';
+    c.fill();
+    c.restore();
+    c.save();
+    c.beginPath();
+    c.roundRect(px, py, pw, ph, rad);
+    c.clip();
+    c.drawImage(img, px, py, pw, ph);
+    c.restore();
+  }
+  if (M) drawTileCaption(c, sl, unit, sl.y + sl.h - M.h, true);
   c.restore();
 }
 
@@ -1938,6 +2035,7 @@ function render(guides = true, frameOnly = false) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   syncClipBars();
   syncCustomUi();
+  syncPosterStyleUi();
   if (!frameOnly) {
     syncCaption();
     scheduleSave();
@@ -1969,7 +2067,7 @@ function pinchTarget(p) {
   const S = curSlide();
   if (overlay.on && overlayBox && inside(p, overlayBox)) return { type: 'overlay' };
   const b = S.poster ? posterBounds() : null;
-  if (b && inside(p, b) && poster.img) return posterStyle() === 'tile' ? null : { type: 'poster' };
+  if (b && inside(p, b) && poster.img) return posterStyle() === 'tile' ? { type: 'tile' } : { type: 'poster' };
   const sl = slotAt(p);
   if (sl && stills[sl.still]) return { type: 'still', idx: sl.still };
   return null;
@@ -1987,7 +2085,7 @@ view.addEventListener('pointerdown', e => {
     drag = null;
     const mid = pinchInfo();
     const tg = pinchTarget(mid);
-    pinch = tg ? { ...tg, ...mid, zoom: tg.type === 'still' ? stills[tg.idx].zoom : tg.type === 'overlay' ? overlay.scale : poster.w } : null;
+    pinch = tg ? { ...tg, ...mid, zoom: tg.type === 'still' ? stills[tg.idx].zoom : tg.type === 'overlay' ? overlay.scale : tg.type === 'tile' ? (poster.zoom || 1) : poster.w } : null;
     return;
   }
   if (touches.size > 2) return;
@@ -2052,6 +2150,8 @@ view.addEventListener('pointermove', e => {
       poster.cy += mid.y - pinch.y;
       poster.w = Math.max(140, Math.min(760, pinch.zoom * k));
       clampPoster();
+    } else if (pinch.type === 'tile') {
+      clampTileZoom(pinch.zoom * k);
     } else {
       const s = stills[pinch.idx];
       if (s) {
@@ -2064,7 +2164,7 @@ view.addEventListener('pointermove', e => {
       }
     }
     pinch.x = mid.x; pinch.y = mid.y; pinch.dist = mid.dist;
-    pinch.zoom = pinch.type === 'still' ? stills[pinch.idx].zoom : pinch.type === 'overlay' ? overlay.scale : poster.w;
+    pinch.zoom = pinch.type === 'still' ? stills[pinch.idx].zoom : pinch.type === 'overlay' ? overlay.scale : pinch.type === 'tile' ? poster.zoom : poster.w;
     render();
     return;
   }
@@ -2143,7 +2243,11 @@ view.addEventListener('wheel', e => {
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b)) {
-    if (posterStyle() === 'tile') return;
+    if (posterStyle() === 'tile') {
+      clampTileZoom((poster.zoom || 1) * dir);
+      render();
+      return;
+    }
     poster.w = Math.max(140, Math.min(760, poster.w * dir));
     clampPoster();
     render();
@@ -2918,7 +3022,8 @@ posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) c
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterModal.hidden) closePosterModal(); });
 
 els.rating.addEventListener('input', render);
-els.posterStyle.addEventListener('change', () => { clampPoster(); render(); });
+els.posterStyle.addEventListener('change', () => { clampTileZoom(poster.zoom); clampPoster(); render(); });
+els.tileLook.addEventListener('change', () => { clampTileZoom(poster.zoom); render(); });
 els.backdrop.addEventListener('change', render);
 
 function updateExportLabel() {
@@ -3281,7 +3386,7 @@ const presetName = document.getElementById('presetName');
 function savePresets() { try { localStorage.setItem('fsm_presets', JSON.stringify(presets)); } catch (e) {} }
 function currentLook() {
   return {
-    fmt: fmtKey, posterStyle: posterStyle(), backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
+    fmt: fmtKey, posterStyle: posterStyle(), tileLook: tileLook(), backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
     ext: els.format.value,
     text: { on: overlay.on, style: overlay.style, size: overlay.size },
     wm: { on: mark.on, handle: mark.handle, corner: mark.corner },
@@ -3289,6 +3394,7 @@ function currentLook() {
 }
 function applyLook(p) {
   setPosterStyle(p.posterStyle || (p.cardStyle === false ? 'plain' : 'card'));
+  setTileLook(p.tileLook || 'blur');
   els.backdrop.value = p.backdrop && els.backdrop.querySelector(`option[value="${p.backdrop}"]`) ? p.backdrop : 'none';
   els.safeZone.checked = !!p.safeZone;
   if (p.text) {
@@ -3439,6 +3545,7 @@ function collectSession() {
     title: els.title.value,
     rating: els.rating.value,
     posterStyle: posterStyle(),
+    tileLook: tileLook(),
     custom: { sel: customSel, boxes: customBoxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })) },
     backdrop: els.backdrop.value,
     safeZone: els.safeZone.checked,
@@ -3458,7 +3565,7 @@ function collectSession() {
       }
       return { src: s.img.src, cx: s.cx, cy: s.cy, zoom: s.zoom, label: stillLabels[k] };
     }),
-    poster: poster.img ? { src: poster.img.src, cx: poster.cx, cy: poster.cy, w: poster.w, label: labelOf(els.posterFile) } : null,
+    poster: poster.img ? { src: poster.img.src, cx: poster.cx, cy: poster.cy, w: poster.w, zoom: poster.zoom || 1, label: labelOf(els.posterFile) } : null,
   };
 }
 function saveSession() {
@@ -3472,6 +3579,8 @@ async function restoreSession() {
     els.title.value = String(s.title || '');
     els.rating.value = s.rating !== undefined ? String(s.rating) : '4.5';
     setPosterStyle(s.posterStyle || (s.cardStyle === false ? 'plain' : 'card'));
+    setTileLook(s.tileLook || 'blur');
+    poster.zoom = 1;
     els.backdrop.value = s.backdrop && els.backdrop.querySelector(`option[value="${s.backdrop}"]`) ? s.backdrop : 'none';
     els.safeZone.checked = !!s.safeZone;
     els.format.value = s.ext === 'png' ? 'png' : 'jpg';
@@ -3530,6 +3639,8 @@ async function restoreSession() {
         poster.cx = s.poster.cx;
         poster.cy = s.poster.cy;
         poster.w = s.poster.w || 300;
+        poster.zoom = isFinite(s.poster.zoom) ? s.poster.zoom : 1;
+        clampTileZoom(poster.zoom);
         setFileLabel(els.posterFile, s.poster.label && s.poster.label !== 'empty' ? s.poster.label : 'restored', true);
         clampPoster();
       } catch (e) {
@@ -3561,6 +3672,7 @@ document.getElementById('clearAll').addEventListener('click', () => {
   poster.cx = curFormat().posterDef.cx;
   poster.cy = curFormat().posterDef.cy;
   poster.w = curFormat().posterDef.w;
+  poster.zoom = 1;
   customBoxes.forEach((b, i) => { b.x = CUSTOM_DEFAULT[i].x; b.y = CUSTOM_DEFAULT[i].y; b.w = CUSTOM_DEFAULT[i].w; b.h = CUSTOM_DEFAULT[i].h; });
   customSel = 0;
   document.querySelectorAll('input[data-slot]').forEach(inp => {
