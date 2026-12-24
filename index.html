@@ -159,8 +159,30 @@
   .row .field { flex: 1; }
   .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-2); cursor: pointer; }
   .check input { accent-color: var(--accent); width: 15px; height: 15px; }
-  #safeZoneWrap { display: flex; flex-direction: column; gap: 6px; }
-  #safeZoneWrap[hidden] { display: none; }
+  #safeZoneWrap, #textWrap, #wmWrap, #presetWrap { display: flex; flex-direction: column; gap: 6px; }
+  #safeZoneWrap[hidden], #textWrap[hidden], #wmWrap[hidden], #presetWrap[hidden] { display: none; }
+  #textOpts[hidden], #wmOpts[hidden] { display: none; }
+  #textOpts, #wmOpts { display: flex; flex-direction: column; gap: 8px; }
+  #overlayText { min-height: 58px; }
+  .star-row { display: flex; align-items: center; gap: 6px; }
+  .star-pick { display: flex; gap: 1px; }
+  .sp-star { background: none; border: none; padding: 1px 2px; font-size: 22px; line-height: 1; color: #3d4f5c; }
+  .sp-star:hover { border-color: transparent; background: none; }
+  .sp-star.full { color: #00e054; }
+  .sp-star.half { background: linear-gradient(90deg, #00e054 50%, #3d4f5c 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sp-star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .star-val { font-size: 13px; font-weight: 600; color: var(--text); min-width: 26px; }
+  #presetName { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 9px; font: inherit; font-size: 12.5px; background: #101316; color: var(--text); border: 1px solid var(--line); outline: none; }
+  #presetName:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #presetSave { flex: none; }
+  .preset-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset-list:empty { display: none; }
+  .preset-chip { display: flex; align-items: stretch; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+  .preset-chip:hover { border-color: var(--line-2); }
+  .preset-apply { border: none; background: none; border-radius: 0; padding: 6px 4px 6px 12px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .preset-apply:hover { color: var(--accent); border-color: transparent; background: none; }
+  .preset-del { border: none; background: none; border-radius: 0; padding: 4px 10px 4px 5px; font-size: 14px; font-weight: 400; line-height: 1; color: var(--muted); }
+  .preset-del:hover { color: var(--danger); border-color: transparent; background: none; }
   .dock {
     flex: none; display: flex; gap: 8px; padding: 12px 18px 16px;
     border-top: 1px solid var(--line); background: var(--bg-2);
@@ -363,6 +385,20 @@
         </label>
         <p class="note-line">Preview only: shades the top &amp; bottom bands the Instagram story UI covers.</p>
       </div>
+      <label class="field">Backdrop
+        <select id="backdrop">
+          <option value="none">None</option>
+          <option value="silhouette">Poster silhouette</option>
+          <option value="reflect">Colour reflect (from the stills)</option>
+        </select>
+      </label>
+      <div id="presetWrap">
+        <div class="row" style="gap:6px">
+          <input type="text" id="presetName" placeholder="Save look as preset…" maxlength="24" autocomplete="off" spellcheck="false">
+          <button class="mini" id="presetSave" type="button">Save</button>
+        </div>
+        <div id="presetList" class="preset-list"></div>
+      </div>
     </section>
 
     <section data-panel="stills">
@@ -382,17 +418,43 @@
           <div id="titleList" class="suggest" hidden></div>
         </div>
       </div>
-      <div class="row">
-        <label class="field">Rating (0–5)
-          <input type="number" id="rating" min="0" max="5" step="0.5" value="4.5">
-        </label>
-        <label class="check" style="align-self:flex-end;padding-bottom:9px">
-          <input type="checkbox" id="cardStyle" checked> Card style
-        </label>
+      <div class="field">Rating
+        <div class="star-row">
+          <div id="starPick" class="star-pick" role="slider" tabindex="0" aria-label="Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4.5"></div>
+          <span id="ratingVal" class="star-val">4.5</span>
+        </div>
+        <input type="number" id="rating" min="0" max="5" step="0.5" value="4.5" hidden>
       </div>
-      <label class="check">
-        <input type="checkbox" id="silhouette"> Silhouette backdrop
+      <label class="check" style="align-self:flex-start">
+        <input type="checkbox" id="cardStyle" checked> Card style
       </label>
+      <div id="textWrap">
+        <label class="check">
+          <input type="checkbox" id="textOn"> Text on image
+        </label>
+        <div id="textOpts" hidden>
+          <div class="field">Overlay text
+            <textarea id="overlayText" rows="2" maxlength="180" placeholder="A line or quote to place over the image…" spellcheck="false"></textarea>
+          </div>
+          <div class="row">
+            <label class="field">Style
+              <select id="overlayStyle">
+                <option value="quote">Serif quote</option>
+                <option value="caption">Bold caption</option>
+                <option value="title">Poster title</option>
+              </select>
+            </label>
+            <label class="field">Size
+              <select id="overlaySize">
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
+              </select>
+            </label>
+          </div>
+          <p class="note-line">Drag it on the preview to move; scroll or pinch to resize.</p>
+        </div>
+      </div>
       <button class="ghost danger" id="removePoster" type="button">Remove poster</button>
     </section>
 
@@ -405,6 +467,25 @@
       <div class="row">
         <button class="mini" id="copyCaption" type="button" style="flex:1">Copy caption</button>
         <button class="mini" id="shuffleTags" type="button" style="flex:1">New hashtags</button>
+      </div>
+      <div id="wmWrap">
+        <label class="check"><input type="checkbox" id="wmOn"> Watermark</label>
+        <div id="wmOpts" hidden>
+          <div class="row">
+            <label class="field" style="flex:2">Handle
+              <input type="text" id="wmText" placeholder="@yourhandle" maxlength="30" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field">Corner
+              <select id="wmCorner">
+                <option value="br">Bottom right</option>
+                <option value="bl">Bottom left</option>
+                <option value="tr">Top right</option>
+                <option value="tl">Top left</option>
+              </select>
+            </label>
+          </div>
+          <p class="note-line">Shown on every layout and export. On stories it sits above the bottom UI band.</p>
+        </div>
       </div>
       <button class="mini" id="checkUpdates" type="button" hidden>Check for updates</button>
       <button class="ghost" id="clearAll" type="button">Clear all</button>
@@ -494,6 +575,14 @@ const FORMATS = {
       { still: 0, x: 0, y: 0, w: 1080, h: 960 },
       { still: 1, x: 0, y: 960, w: 540, h: 960 },
       { still: 2, x: 540, y: 960, w: 540, h: 960 }] }]
+  },
+  filmstrip: {
+    label: 'Story · film strip', sub: '35mm · 3 frames', out: 'story-filmstrip', w: 1080, h: 1920, strip: true,
+    posterDef: { cx: 190, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: [
+      { still: 0, x: 170, y: 258, w: 740, h: 416 },
+      { still: 1, x: 170, y: 698, w: 740, h: 416 },
+      { still: 2, x: 170, y: 1138, w: 740, h: 416 }] }]
   },
   post3grid: {
     label: 'Post 4:5 · 3 grid', sub: '1080×1350', out: 'post-4x5-3grid', w: 1080, h: 1350,
@@ -585,7 +674,7 @@ const els = {
   title: document.getElementById('title'),
   rating: document.getElementById('rating'),
   cardStyle: document.getElementById('cardStyle'),
-  silhouette: document.getElementById('silhouette'),
+  backdrop: document.getElementById('backdrop'),
   format: document.getElementById('format'),
   posterFile: document.getElementById('posterFile'),
   slideBar: document.getElementById('slideBar'),
@@ -595,11 +684,25 @@ const els = {
   safeZoneWrap: document.getElementById('safeZoneWrap'),
   caption: document.getElementById('caption'),
   toast: document.getElementById('toast'),
+  ratingVal: document.getElementById('ratingVal'),
+  textOn: document.getElementById('textOn'),
+  textOpts: document.getElementById('textOpts'),
+  overlayText: document.getElementById('overlayText'),
+  overlayStyle: document.getElementById('overlayStyle'),
+  overlaySize: document.getElementById('overlaySize'),
+  wmOn: document.getElementById('wmOn'),
+  wmOpts: document.getElementById('wmOpts'),
+  wmText: document.getElementById('wmText'),
+  wmCorner: document.getElementById('wmCorner'),
 };
 const titleList = document.getElementById('titleList');
 
 const stills = [null, null, null];
 const poster = { img: null, cx: 190, cy: 960, w: 300 };
+const overlay = { on: false, text: '', style: 'quote', size: 'md', fx: 0.5, fy: 0.82, scale: 1 };
+const mark = { on: false, handle: '', corner: 'br' };
+let overlayBox = null;
+let restoring = true;
 
 function curFormat() { return FORMATS[fmtKey]; }
 function curSlide() { return curFormat().slides[slideIdx]; }
@@ -887,7 +990,7 @@ function drawSlot(c, sl, guides) {
 
 /* ---------- poster silhouette backdrop ---------- */
 
-function posterColor(img) {
+function dominantColor(img) {
   const n = 32;
   const cv = document.createElement('canvas');
   cv.width = n;
@@ -915,10 +1018,31 @@ function tone(col, lum) {
   return `rgb(${Math.min(255, Math.round(col[0] * f))},${Math.min(255, Math.round(col[1] * f))},${Math.min(255, Math.round(col[2] * f))})`;
 }
 
-function silhouetteOn() { return !!(els.silhouette && els.silhouette.checked && poster.img); }
+function backdropMode() { return els.backdrop ? els.backdrop.value : 'none'; }
+
+function reflectSources() {
+  const S = curSlide();
+  const out = [];
+  for (const sl of S.slots) {
+    const s = stills[sl.still];
+    if (s && s.img) out.push({ img: s.img, cx: sl.x + sl.w / 2, cy: sl.y + sl.h / 2, col: dominantColor(s.img) });
+  }
+  if (!out.length && poster.img) {
+    const F = curFormat();
+    out.push({ img: poster.img, cx: F.w / 2, cy: F.h / 2, col: dominantColor(poster.img) });
+  }
+  return out;
+}
+
+function backdropActive() {
+  const m = backdropMode();
+  if (m === 'silhouette') return !!poster.img;
+  if (m === 'reflect') return reflectSources().length > 0;
+  return false;
+}
 
 function viewTransform(F) {
-  if (!silhouetteOn()) return { k: 1, ox: 0, oy: 0 };
+  if (!backdropActive()) return { k: 1, ox: 0, oy: 0 };
   const m = Math.round(Math.min(F.w, F.h) * 0.09);
   const k = Math.min((F.w - 2 * m) / F.w, (F.h - 2 * m) / F.h);
   return { k, ox: (F.w - F.w * k) / 2, oy: (F.h - F.h * k) / 2 };
@@ -932,7 +1056,7 @@ function buildSilhouette(F) {
   const cv = document.createElement('canvas');
   cv.width = F.w; cv.height = F.h;
   const c = cv.getContext('2d');
-  const col = posterColor(poster.img);
+  const col = dominantColor(poster.img);
   const unit = Math.min(F.w, F.h);
   c.fillStyle = tone(col, 0.06);
   c.fillRect(0, 0, F.w, F.h);
@@ -992,6 +1116,208 @@ function buildSilhouette(F) {
   return cv;
 }
 
+const refBackdrop = { imgs: [], key: '', cv: null };
+
+function buildReflect(F, srcs) {
+  const key = F.w + 'x' + F.h;
+  const same = refBackdrop.key === key && refBackdrop.cv && refBackdrop.imgs.length === srcs.length
+    && srcs.every((s, i) => refBackdrop.imgs[i] === s.img);
+  if (same) return refBackdrop.cv;
+  const cv = document.createElement('canvas');
+  cv.width = F.w; cv.height = F.h;
+  const c = cv.getContext('2d');
+  const unit = Math.min(F.w, F.h);
+  let r = 0, g = 0, b = 0;
+  for (const s of srcs) { r += s.col[0]; g += s.col[1]; b += s.col[2]; }
+  const base = [Math.round(r / srcs.length), Math.round(g / srcs.length), Math.round(b / srcs.length)];
+  c.fillStyle = tone(base, 0.07);
+  c.fillRect(0, 0, F.w, F.h);
+
+  // Blurred, stretched copies of the stills bleed their real colours across the frame.
+  for (const s of srcs) {
+    c.save();
+    c.globalAlpha = 0.58 / Math.sqrt(srcs.length);
+    c.filter = `blur(${Math.round(unit * 0.07)}px)`;
+    drawCover(c, s.img, -F.w * 0.15, -F.h * 0.15, F.w * 1.3, F.h * 1.3);
+    c.restore();
+  }
+  // A colour aura per still, anchored where its slot sits on the layout.
+  for (const s of srcs) {
+    const rad = Math.max(F.w, F.h) * 0.52;
+    const rg = c.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, rad);
+    rg.addColorStop(0, tone(s.col, 0.62));
+    rg.addColorStop(0.55, tone(s.col, 0.3));
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    c.globalAlpha = 0.42;
+    c.fillStyle = rg;
+    c.fillRect(0, 0, F.w, F.h);
+    c.restore();
+  }
+  // Vignette.
+  const vg = c.createRadialGradient(F.w * 0.5, F.h * 0.5, unit * 0.35, F.w * 0.5, F.h * 0.5, Math.max(F.w, F.h) * 0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,.34)');
+  c.fillStyle = vg;
+  c.fillRect(0, 0, F.w, F.h);
+
+  refBackdrop.imgs = srcs.map(s => s.img);
+  refBackdrop.key = key;
+  refBackdrop.cv = cv;
+  return cv;
+}
+
+/* ---------- film strip layout ---------- */
+
+function drawFilmStripBase(c, F) {
+  const g = c.createLinearGradient(0, 0, F.w, 0);
+  g.addColorStop(0, '#0c0d10');
+  g.addColorStop(0.5, '#17191d');
+  g.addColorStop(1, '#0c0d10');
+  c.fillStyle = g;
+  c.fillRect(0, 0, F.w, F.h);
+  const hw = Math.round(F.w * 0.043), hh = Math.round(F.h * 0.0156);
+  const cx1 = Math.round(F.w * 0.098), cx2 = F.w - cx1;
+  const pitch = Math.round(F.h * 0.03125);
+  const y0 = Math.round(F.h * 0.0115);
+  c.fillStyle = '#07080a';
+  c.strokeStyle = 'rgba(255,255,255,.055)';
+  c.lineWidth = Math.max(1.5, F.w * 0.0018);
+  for (let y = y0; y + hh <= F.h - y0 + 1; y += pitch) {
+    for (const cx of [cx1, cx2]) {
+      c.beginPath();
+      c.roundRect(Math.round(cx - hw / 2), y, hw, hh, Math.round(hh * 0.28));
+      c.fill();
+      c.stroke();
+    }
+  }
+}
+
+function drawFilmStripEdges(c, S) {
+  c.save();
+  for (const sl of S.slots) {
+    c.strokeStyle = 'rgba(4,5,7,.92)';
+    c.lineWidth = Math.max(5, sl.w * 0.014);
+    c.strokeRect(sl.x, sl.y, sl.w, sl.h);
+    c.strokeStyle = 'rgba(255,255,255,.08)';
+    c.lineWidth = Math.max(1.5, sl.w * 0.003);
+    c.strokeRect(sl.x + 1, sl.y + 1, sl.w - 2, sl.h - 2);
+  }
+  c.restore();
+}
+
+/* ---------- text overlay & watermark ---------- */
+
+const OVERLAY_SIZES = { sm: 0.74, md: 1, lg: 1.34 };
+const OVERLAY_STYLES = {
+  quote: { base: 0.068, weight: 600, family: 'Georgia, "Noto Serif", "Times New Roman", serif', italic: true, upper: false, lh: 1.22, color: '#F7F4EE' },
+  caption: { base: 0.05, weight: 800, family: 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', italic: false, upper: false, lh: 1.28, color: '#FFFFFF' },
+  title: { base: 0.1, weight: 700, family: 'Georgia, "Noto Serif", "Times New Roman", serif', italic: false, upper: true, lh: 1.12, color: '#F7F4EE' },
+};
+
+function wrapText(c, text, maxW) {
+  const lines = [];
+  for (const para of String(text).split(/\r?\n/)) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { lines.push(''); continue; }
+    let cur = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const next = cur + ' ' + words[i];
+      if (c.measureText(next).width <= maxW) cur = next;
+      else { lines.push(cur); cur = words[i]; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+function overlayLayout(c, F) {
+  const st = OVERLAY_STYLES[overlay.style] || OVERLAY_STYLES.quote;
+  const unit = Math.min(F.w, F.h);
+  const fs = Math.max(14, unit * st.base * (OVERLAY_SIZES[overlay.size] || 1) * overlay.scale);
+  const font = `${st.italic ? 'italic ' : ''}${st.weight} ${fs}px ${st.family}`;
+  c.save();
+  c.font = font;
+  const raw = st.upper ? overlay.text.toUpperCase() : overlay.text;
+  const lines = wrapText(c, raw, F.w * 0.86);
+  const widths = lines.map(l => c.measureText(l).width);
+  c.restore();
+  const lh = fs * st.lh;
+  const w = Math.max(0, ...widths);
+  const h = Math.max(lh, lines.length * lh);
+  return { st, fs, font, lines, lh, w, h };
+}
+
+function drawOverlay(c, F) {
+  if (!overlay.on || !overlay.text.trim()) { overlayBox = null; return; }
+  const L = overlayLayout(c, F);
+  const pill = overlay.style === 'caption';
+  const padX = pill ? F.w * 0.035 : F.w * 0.02;
+  const padY = pill ? L.fs * 0.46 : L.fs * 0.2;
+  const bw = Math.min(F.w * 0.94, L.w + padX * 2), bh = L.h + padY * 2;
+  const cx = Math.max(bw / 2, Math.min(F.w - bw / 2, overlay.fx * F.w));
+  const cy = Math.max(bh / 2, Math.min(F.h - bh / 2, overlay.fy * F.h));
+  const x0 = cx - bw / 2, y0 = cy - bh / 2;
+  overlayBox = { x: x0, y: y0, w: bw, h: bh, cx, cy };
+  c.save();
+  if (pill) {
+    c.beginPath();
+    c.roundRect(x0, y0, bw, bh, Math.min(L.fs * 0.55, bh / 2));
+    c.fillStyle = 'rgba(8,10,13,.68)';
+    c.fill();
+    c.lineWidth = Math.max(1.5, L.fs * 0.025);
+    c.strokeStyle = 'rgba(255,255,255,.1)';
+    c.stroke();
+  }
+  c.font = L.font;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (let i = 0; i < L.lines.length; i++) {
+    if (!L.lines[i]) continue;
+    const ly = y0 + padY + L.lh * (i + 0.5);
+    if (!pill) {
+      c.shadowColor = 'rgba(0,0,0,.72)';
+      c.shadowBlur = L.fs * 0.55;
+      c.shadowOffsetY = L.fs * 0.04;
+      c.fillStyle = 'rgba(0,0,0,.55)';
+      c.fillText(L.lines[i], cx, ly);
+    }
+    c.shadowColor = 'rgba(0,0,0,.7)';
+    c.shadowBlur = L.fs * 0.16;
+    c.shadowOffsetY = L.fs * 0.03;
+    c.fillStyle = L.st.color;
+    c.fillText(L.lines[i], cx, ly);
+  }
+  c.restore();
+}
+
+function drawWatermark(c, F) {
+  if (!mark.on) return;
+  const h = mark.handle.trim();
+  if (!h) return;
+  const label = h.startsWith('@') ? h : '@' + h;
+  const unit = Math.min(F.w, F.h);
+  const fs = Math.max(16, unit * 0.03);
+  const m = Math.round(unit * 0.045);
+  const story = isStoryFmt(F);
+  const topPad = story ? Math.round(F.h * 250 / 1920) : 0;
+  const botPad = story ? Math.round(F.h * 340 / 1920) : 0;
+  const right = mark.corner[1] === 'r';
+  const bottom = mark.corner[0] === 'b';
+  c.save();
+  c.font = `700 ${fs}px system-ui, "Segoe UI", Roboto, Arial, sans-serif`;
+  c.textAlign = right ? 'right' : 'left';
+  c.textBaseline = bottom ? 'bottom' : 'top';
+  c.globalAlpha = 0.92;
+  c.shadowColor = 'rgba(0,0,0,.8)';
+  c.shadowBlur = fs * 0.4;
+  c.shadowOffsetY = fs * 0.04;
+  c.fillStyle = '#ffffff';
+  c.fillText(label, right ? F.w - m : m, bottom ? F.h - botPad - m : topPad + m);
+  c.restore();
+}
+
 function isStoryFmt(F) { return F.h / F.w >= 1.7; }
 
 function drawSafeZones(F) {
@@ -1022,15 +1348,27 @@ function drawSafeZones(F) {
 function render(guides = true) {
   const F = curFormat(), S = curSlide();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (silhouetteOn()) ctx.drawImage(buildSilhouette(F), 0, 0);
-  else {
+  const mode = backdropMode();
+  let painted = false;
+  if (mode === 'silhouette' && poster.img) {
+    ctx.drawImage(buildSilhouette(F), 0, 0);
+    painted = true;
+  } else if (mode === 'reflect') {
+    const srcs = reflectSources();
+    if (srcs.length) { ctx.drawImage(buildReflect(F, srcs), 0, 0); painted = true; }
+  }
+  if (!painted) {
     ctx.fillStyle = '#0b0e12';
     ctx.fillRect(0, 0, F.w, F.h);
   }
   const t = viewTransform(F);
   ctx.setTransform(t.k, 0, 0, t.k, t.ox, t.oy);
+  if (F.strip) drawFilmStripBase(ctx, F);
   for (const sl of S.slots) drawSlot(ctx, sl, guides);
+  if (F.strip) drawFilmStripEdges(ctx, S);
   if (S.poster) drawPoster(ctx);
+  drawOverlay(ctx, F);
+  drawWatermark(ctx, F);
   if (guides) {
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,.10)';
@@ -1041,6 +1379,7 @@ function render(guides = true) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   syncCaption();
+  scheduleSave();
 }
 
 function viewToCanvas(clientX, clientY) {
@@ -1064,6 +1403,7 @@ let pinch = null;
 
 function pinchTarget(p) {
   const S = curSlide();
+  if (overlay.on && overlayBox && inside(p, overlayBox)) return { type: 'overlay' };
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b) && poster.img) return { type: 'poster' };
   const sl = slotAt(p);
@@ -1083,11 +1423,17 @@ view.addEventListener('pointerdown', e => {
     drag = null;
     const mid = pinchInfo();
     const tg = pinchTarget(mid);
-    pinch = tg ? { ...tg, ...mid, zoom: tg.type === 'still' ? stills[tg.idx].zoom : poster.w } : null;
+    pinch = tg ? { ...tg, ...mid, zoom: tg.type === 'still' ? stills[tg.idx].zoom : tg.type === 'overlay' ? overlay.scale : poster.w } : null;
     return;
   }
   if (touches.size > 2) return;
   const p = toCanvas(e);
+  if (overlay.on && overlayBox && inside(p, overlayBox)) {
+    drag = { type: 'overlay', dx: p.x - overlayBox.cx, dy: p.y - overlayBox.cy };
+    view.style.cursor = 'grabbing';
+    try { view.setPointerCapture(e.pointerId); } catch (_) {}
+    return;
+  }
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b)) {
@@ -1111,7 +1457,12 @@ view.addEventListener('pointermove', e => {
   if (pinch && touches.size >= 2) {
     const mid = pinchInfo();
     const k = Math.max(0.2, Math.min(5, mid.dist / Math.max(1, pinch.dist)));
-    if (pinch.type === 'poster') {
+    if (pinch.type === 'overlay') {
+      const F = curFormat();
+      overlay.scale = Math.max(0.55, Math.min(2.2, pinch.zoom * k));
+      overlay.fx = Math.max(0.02, Math.min(0.98, (overlay.fx * F.w + mid.x - pinch.x) / F.w));
+      overlay.fy = Math.max(0.02, Math.min(0.98, (overlay.fy * F.h + mid.y - pinch.y) / F.h));
+    } else if (pinch.type === 'poster') {
       poster.cx += mid.x - pinch.x;
       poster.cy += mid.y - pinch.y;
       poster.w = Math.max(140, Math.min(760, pinch.zoom * k));
@@ -1128,13 +1479,14 @@ view.addEventListener('pointermove', e => {
       }
     }
     pinch.x = mid.x; pinch.y = mid.y; pinch.dist = mid.dist;
-    pinch.zoom = pinch.type === 'still' ? stills[pinch.idx].zoom : poster.w;
+    pinch.zoom = pinch.type === 'still' ? stills[pinch.idx].zoom : pinch.type === 'overlay' ? overlay.scale : poster.w;
     render();
     return;
   }
   const p = toCanvas(e);
   if (!drag) {
     const S = curSlide();
+    if (overlay.on && overlayBox && inside(p, overlayBox)) { view.style.cursor = 'move'; return; }
     const b = S.poster ? posterBounds() : null;
     if (b && inside(p, b)) view.style.cursor = 'move';
     else {
@@ -1143,7 +1495,11 @@ view.addEventListener('pointermove', e => {
     }
     return;
   }
-  if (drag.type === 'poster') {
+  if (drag.type === 'overlay') {
+    const F = curFormat();
+    overlay.fx = Math.max(0.02, Math.min(0.98, (p.x - drag.dx) / F.w));
+    overlay.fy = Math.max(0.02, Math.min(0.98, (p.y - drag.dy) / F.h));
+  } else if (drag.type === 'poster') {
     poster.cx = p.x - drag.dx;
     poster.cy = p.y - drag.dy;
     clampPoster();
@@ -1171,6 +1527,11 @@ view.addEventListener('wheel', e => {
   e.preventDefault();
   const p = toCanvas(e);
   const dir = e.deltaY < 0 ? 1.06 : 1 / 1.06;
+  if (overlay.on && overlayBox && inside(p, overlayBox)) {
+    overlay.scale = Math.max(0.55, Math.min(2.2, overlay.scale * dir));
+    render();
+    return;
+  }
   const S = curSlide();
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b)) {
@@ -1836,7 +2197,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterMod
 
 els.rating.addEventListener('input', render);
 els.cardStyle.addEventListener('change', () => { clampPoster(); render(); });
-els.silhouette.addEventListener('change', render);
+els.backdrop.addEventListener('change', render);
 
 function updateExportLabel() {
   const F = curFormat();
@@ -2072,11 +2433,12 @@ async function copyText(text) {
   } catch (e) { return false; }
 }
 
-els.caption.addEventListener('input', () => { captionTouched = true; });
+els.caption.addEventListener('input', () => { captionTouched = true; scheduleSave(); });
 document.getElementById('shuffleTags').addEventListener('click', () => {
   captionSeed++;
   captionTouched = false;
   syncCaption();
+  scheduleSave();
 });
 document.getElementById('copyCaption').addEventListener('click', async () => {
   const text = els.caption.value.trim();
@@ -2085,6 +2447,325 @@ document.getElementById('copyCaption').addEventListener('click', async () => {
   toast(ok ? 'Caption copied — paste it under your post' : 'Could not copy the caption', !ok);
 });
 els.safeZone.addEventListener('change', () => render());
+
+/* ---------- star rating ---------- */
+
+const starPick = document.getElementById('starPick');
+function curRating() {
+  const r = parseFloat(els.rating.value);
+  return isFinite(r) ? Math.max(0, Math.min(5, r)) : 0;
+}
+function renderStarPick() {
+  const r = curRating();
+  starPick.textContent = '';
+  for (let i = 0; i < 5; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sp-star';
+    b.dataset.i = i;
+    b.tabIndex = -1;
+    b.textContent = '★';
+    const f = Math.max(0, Math.min(1, r - i));
+    if (f >= 1) b.classList.add('full');
+    else if (f >= 0.5) b.classList.add('half');
+    starPick.append(b);
+  }
+  els.ratingVal.textContent = r.toFixed(1).replace(/\.0$/, '');
+  starPick.setAttribute('aria-valuenow', String(r));
+}
+function setRating(v) {
+  v = Math.max(0, Math.min(5, Math.round(v * 2) / 2));
+  els.rating.value = String(v);
+  renderStarPick();
+  render();
+}
+starPick.addEventListener('click', e => {
+  const b = e.target.closest('.sp-star');
+  if (!b) return;
+  const rc = b.getBoundingClientRect();
+  const i = Number(b.dataset.i);
+  let v = e.clientX - rc.left < rc.width / 2 ? i + 0.5 : i + 1;
+  if (curRating() === v) v -= 0.5;
+  setRating(v);
+});
+starPick.addEventListener('keydown', e => {
+  const r = curRating();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); setRating(r + 0.5); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); setRating(r - 0.5); }
+  else if (e.key === 'Home') { e.preventDefault(); setRating(0); }
+  else if (e.key === 'End') { e.preventDefault(); setRating(5); }
+});
+
+/* ---------- text overlay ---------- */
+
+function syncOverlayUi() {
+  els.textOn.checked = overlay.on;
+  els.textOpts.hidden = !overlay.on;
+  els.overlayText.value = overlay.text;
+  els.overlayStyle.value = overlay.style;
+  els.overlaySize.value = overlay.size;
+}
+els.textOn.addEventListener('change', () => {
+  overlay.on = els.textOn.checked;
+  if (overlay.on && !overlay.text.trim()) {
+    const t = els.title.value.trim();
+    if (t) overlay.text = t;
+  }
+  syncOverlayUi();
+  render();
+  if (overlay.on && !overlay.text.trim()) els.overlayText.focus();
+});
+els.overlayText.addEventListener('input', () => { overlay.text = els.overlayText.value; render(); });
+els.overlayStyle.addEventListener('change', () => { overlay.style = els.overlayStyle.value; render(); });
+els.overlaySize.addEventListener('change', () => { overlay.size = els.overlaySize.value; render(); });
+
+/* ---------- watermark ---------- */
+
+function saveMark() { try { localStorage.setItem('fsm_watermark', JSON.stringify(mark)); } catch (e) {} }
+function loadMark() {
+  try {
+    const m = JSON.parse(localStorage.getItem('fsm_watermark') || 'null');
+    if (m && typeof m === 'object') {
+      mark.on = !!m.on;
+      mark.handle = String(m.handle || '');
+      mark.corner = /^(br|bl|tr|tl)$/.test(m.corner) ? m.corner : 'br';
+    }
+  } catch (e) {}
+}
+function syncWmUi() {
+  els.wmOn.checked = mark.on;
+  els.wmOpts.hidden = !mark.on;
+  els.wmText.value = mark.handle;
+  els.wmCorner.value = mark.corner;
+}
+els.wmOn.addEventListener('change', () => {
+  mark.on = els.wmOn.checked;
+  syncWmUi();
+  saveMark();
+  render();
+  if (mark.on && !mark.handle.trim()) els.wmText.focus();
+});
+els.wmText.addEventListener('input', () => { mark.handle = els.wmText.value; saveMark(); render(); });
+els.wmCorner.addEventListener('change', () => { mark.corner = els.wmCorner.value; saveMark(); render(); });
+
+/* ---------- presets ---------- */
+
+let presets = [];
+try { presets = JSON.parse(localStorage.getItem('fsm_presets') || '[]'); if (!Array.isArray(presets)) presets = []; } catch (e) { presets = []; }
+const presetList = document.getElementById('presetList');
+const presetName = document.getElementById('presetName');
+function savePresets() { try { localStorage.setItem('fsm_presets', JSON.stringify(presets)); } catch (e) {} }
+function currentLook() {
+  return {
+    fmt: fmtKey, cardStyle: els.cardStyle.checked, backdrop: els.backdrop.value, safeZone: els.safeZone.checked,
+    ext: els.format.value,
+    text: { on: overlay.on, style: overlay.style, size: overlay.size },
+    wm: { on: mark.on, handle: mark.handle, corner: mark.corner },
+  };
+}
+function applyLook(p) {
+  els.cardStyle.checked = p.cardStyle !== false;
+  els.backdrop.value = p.backdrop && els.backdrop.querySelector(`option[value="${p.backdrop}"]`) ? p.backdrop : 'none';
+  els.safeZone.checked = !!p.safeZone;
+  if (p.text) {
+    overlay.on = !!p.text.on;
+    overlay.style = OVERLAY_STYLES[p.text.style] ? p.text.style : 'quote';
+    overlay.size = OVERLAY_SIZES[p.text.size] ? p.text.size : 'md';
+    syncOverlayUi();
+  }
+  if (p.wm) {
+    mark.on = !!p.wm.on;
+    mark.handle = String(p.wm.handle || '');
+    mark.corner = /^(br|bl|tr|tl)$/.test(p.wm.corner) ? p.wm.corner : 'br';
+    syncWmUi();
+    saveMark();
+  }
+  if (p.ext === 'png' || p.ext === 'jpg') els.format.value = p.ext;
+  if (p.fmt && FORMATS[p.fmt] && p.fmt !== fmtKey) setFormat(p.fmt);
+  else { clampPoster(); render(); }
+}
+function renderPresets() {
+  presetList.textContent = '';
+  presets.forEach((p, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'preset-chip';
+    const apply = document.createElement('button');
+    apply.type = 'button';
+    apply.className = 'preset-apply';
+    apply.textContent = p.name || 'Preset';
+    apply.title = 'Apply this preset';
+    apply.addEventListener('click', () => { applyLook(p); toast(`Preset “${p.name}” applied`); });
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'preset-del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Delete preset ' + (p.name || ''));
+    del.addEventListener('click', () => { presets.splice(i, 1); savePresets(); renderPresets(); });
+    chip.append(apply, del);
+    presetList.append(chip);
+  });
+}
+document.getElementById('presetSave').addEventListener('click', () => {
+  const name = presetName.value.trim() || 'Preset ' + (presets.length + 1);
+  const entry = { name, ...currentLook() };
+  const at = presets.findIndex(p => String(p.name).toLowerCase() === name.toLowerCase());
+  if (at >= 0) presets[at] = entry; else presets.push(entry);
+  savePresets();
+  presetName.value = '';
+  renderPresets();
+  toast(`Preset “${name}” saved`);
+});
+presetName.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('presetSave').click(); }
+});
+
+/* ---------- last session ---------- */
+
+const idb = (() => {
+  const NAME = 'filmStoryMaker', ST = 'kv';
+  let dbp = null;
+  function open() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      try {
+        const rq = indexedDB.open(NAME, 1);
+        rq.onupgradeneeded = () => { if (!rq.result.objectStoreNames.contains(ST)) rq.result.createObjectStore(ST); };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      } catch (e) { rej(e); }
+    });
+    return dbp;
+  }
+  return {
+    async get(k) {
+      try {
+        const db = await open();
+        return await new Promise((res, rej) => {
+          const rq = db.transaction(ST, 'readonly').objectStore(ST).get(k);
+          rq.onsuccess = () => res(rq.result);
+          rq.onerror = () => rej(rq.error);
+        });
+      } catch (e) {
+        try { return JSON.parse(localStorage.getItem('fsm_' + k) || 'null'); } catch (_) { return null; }
+      }
+    },
+    async set(k, v) {
+      try {
+        const db = await open();
+        await new Promise((res, rej) => {
+          const tx = db.transaction(ST, 'readwrite');
+          tx.objectStore(ST).put(v, k);
+          tx.oncomplete = () => res();
+          tx.onerror = () => rej(tx.error);
+          tx.onabort = () => rej(tx.error);
+        });
+      } catch (e) {
+        try {
+          if (v == null) localStorage.removeItem('fsm_' + k);
+          else localStorage.setItem('fsm_' + k, JSON.stringify(v));
+        } catch (_) {}
+      }
+    },
+  };
+})();
+
+let saveTimer = null;
+function scheduleSave() {
+  if (restoring) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveSession, 800);
+}
+function labelOf(input) {
+  const em = input && input.closest('.file') ? input.closest('.file').querySelector('em') : null;
+  return em ? em.textContent : '';
+}
+function collectSession() {
+  const stillLabels = [0, 1, 2].map(k => labelOf(document.querySelector(`input[data-slot="${k}"]`)));
+  return {
+    v: 1,
+    fmt: fmtKey,
+    ext: els.format.value,
+    title: els.title.value,
+    rating: els.rating.value,
+    cardStyle: els.cardStyle.checked,
+    backdrop: els.backdrop.value,
+    safeZone: els.safeZone.checked,
+    caption: els.caption.value,
+    captionTouched,
+    captionSeed,
+    overlay: { on: overlay.on, text: overlay.text, style: overlay.style, size: overlay.size, fx: overlay.fx, fy: overlay.fy, scale: overlay.scale },
+    stills: stills.map((s, k) => s ? { src: s.img.src, cx: s.cx, cy: s.cy, zoom: s.zoom, label: stillLabels[k] } : null),
+    poster: poster.img ? { src: poster.img.src, cx: poster.cx, cy: poster.cy, w: poster.w, label: labelOf(els.posterFile) } : null,
+  };
+}
+function saveSession() {
+  try { idb.set('session', collectSession()); } catch (e) {}
+}
+async function restoreSession() {
+  let s = null;
+  try { s = await idb.get('session'); } catch (e) { s = null; }
+  if (!s || s.v !== 1) return false;
+  try {
+    els.title.value = String(s.title || '');
+    els.rating.value = s.rating !== undefined ? String(s.rating) : '4.5';
+    els.cardStyle.checked = s.cardStyle !== false;
+    els.backdrop.value = s.backdrop && els.backdrop.querySelector(`option[value="${s.backdrop}"]`) ? s.backdrop : 'none';
+    els.safeZone.checked = !!s.safeZone;
+    els.format.value = s.ext === 'png' ? 'png' : 'jpg';
+    if (s.overlay) {
+      overlay.on = !!s.overlay.on;
+      overlay.text = String(s.overlay.text || '');
+      overlay.style = OVERLAY_STYLES[s.overlay.style] ? s.overlay.style : 'quote';
+      overlay.size = OVERLAY_SIZES[s.overlay.size] ? s.overlay.size : 'md';
+      overlay.fx = isFinite(s.overlay.fx) ? s.overlay.fx : 0.5;
+      overlay.fy = isFinite(s.overlay.fy) ? s.overlay.fy : 0.82;
+      overlay.scale = isFinite(s.overlay.scale) ? s.overlay.scale : 1;
+    }
+    syncOverlayUi();
+    captionTouched = !!s.captionTouched;
+    captionSeed = Number(s.captionSeed) || 0;
+    els.caption.value = s.caption || '';
+    renderStarPick();
+    setFormat(FORMATS[s.fmt] ? s.fmt : 'story3');
+    if (Array.isArray(s.stills)) {
+      for (let k = 0; k < 3; k++) {
+        const it = s.stills[k];
+        const inp = document.querySelector(`input[data-slot="${k}"]`);
+        if (!it || !it.src) {
+          stills[k] = null;
+          if (inp) setFileLabel(inp, 'empty', false);
+          continue;
+        }
+        try {
+          const img = await dataUrlToImage(it.src);
+          stills[k] = { img, cx: it.cx, cy: it.cy, zoom: it.zoom || 1 };
+          if (inp) setFileLabel(inp, it.label && it.label !== 'empty' ? it.label : 'restored', true);
+        } catch (e) {
+          stills[k] = null;
+          if (inp) setFileLabel(inp, 'empty', false);
+        }
+      }
+    }
+    if (s.poster && s.poster.src) {
+      try {
+        poster.img = await dataUrlToImage(s.poster.src);
+        poster.cx = s.poster.cx;
+        poster.cy = s.poster.cy;
+        poster.w = s.poster.w || 300;
+        setFileLabel(els.posterFile, s.poster.label && s.poster.label !== 'empty' ? s.poster.label : 'restored', true);
+        clampPoster();
+      } catch (e) {
+        poster.img = null;
+        setFileLabel(els.posterFile, 'empty', false);
+      }
+    } else {
+      poster.img = null;
+      setFileLabel(els.posterFile, 'empty', false);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 document.getElementById('removePoster').addEventListener('click', () => {
   posterSeq++;
@@ -2111,7 +2792,12 @@ document.getElementById('clearAll').addEventListener('click', () => {
   els.rating.value = '4.5';
   captionSeed = 0;
   captionTouched = false;
+  overlay.on = false; overlay.text = ''; overlay.fx = 0.5; overlay.fy = 0.82; overlay.scale = 1;
+  syncOverlayUi();
+  renderStarPick();
   render();
+  clearTimeout(saveTimer);
+  saveSession();
 });
 
 const tabsEl = document.getElementById('tabs');
@@ -2192,8 +2878,21 @@ if (checkUpdatesBtn && window.filmApp && window.filmApp.checkForUpdate) {
 }
 
 buildFormatButtons();
+loadMark();
+syncWmUi();
+renderPresets();
+renderStarPick();
 setFormat('story3');
 window.addEventListener('resize', fitView);
+
+(async function init() {
+  restoring = true;
+  let had = false;
+  try { had = await restoreSession(); } catch (e) {}
+  restoring = false;
+  render();
+  if (had) toast('Restored your last session');
+})();
 </script>
 </body>
 </html>

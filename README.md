@@ -8,17 +8,20 @@ Letterboxd-style poster card (poster, title, star rating) laid over the layout.
 ## Features
 
 - **Layouts / sizes**
-  - Instagram: Story 3-grid, Story 2 rows, Story 3 columns, Story mosaic, Post 4:5 3-grid, Post 1:1, Carousel 4:5 (cover + 3 stills)
+  - Instagram: Story 3-grid, Story 2 rows, Story 3 columns, Story mosaic, Story film strip (35mm, 3 perforated frames), Post 4:5 3-grid, Post 1:1, Carousel 4:5 (cover + 3 stills)
   - More sizes: Post 1:1 3-grid, Landscape 16:9 (YouTube / X post), X header banner 1500×500, Banner 1200×630, Poster 2:3 (Pinterest), Poster A4
 - **Stills**: upload or drag-and-drop up to 3 stills; drag to move, scroll to zoom, drop anywhere on a slot
-- **Poster card**: upload a poster, type the film/series title, set the rating; drag to move, scroll to resize; optional plain "card style" toggle; optional "Silhouette backdrop" toggle that frames the layout in the poster's dominant colour with a giant tilted poster silhouette behind it
+- **Poster card**: upload a poster, type the film/series title, set the rating; drag to move, scroll to resize; optional plain "card style" toggle; click the left or right half of a star for half-star ratings (click a half again to clear it); optional **Backdrop** (Layout tab): "Poster silhouette" frames the layout in the poster's dominant colour with a giant tilted poster silhouette, or "Colour reflect" blurs the colours of your stills behind an inset frame
+- **Text on image**: optional text overlay for any layout — styles: Serif quote, Bold caption (pill), Poster title; Small/Medium/Large; drag it on the preview to move, scroll or pinch to resize. Included in exports
+- **Watermark**: optional @handle in any corner, remembered on the device; on story formats it sits above the bottom UI band
+- **Presets & last session**: save the current look (layout, backdrop, text style, watermark, file format) as a named preset in the Layout tab and apply it with one tap; the app reopens with your last stills, poster, text, rating, caption and settings
+- **Story safe-zone guide**: toggle (Layout tab, story formats only) that shades the top and bottom bands the Instagram story UI covers, so you can keep the poster card clear of them. Preview only — never exported
+- **Caption helper**: auto-writes a caption (title, rating, hashtags) that follows the title/rating as you change them; edit it by hand and it stops touching it; "New hashtags" shuffles the set; "Copy caption" copies it to the clipboard
 - **Title search**: live suggestions for films, series and mini-series in any language (IMDb suggestions; TVMaze + iTunes fallback in the browser)
 - **Auto poster**: picking a title from the suggestions automatically downloads its poster
 - **Find posters & stills online**: searches IMDb, Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab and Movie Screencaps for posters, backdrops and HD film stills. Optional free API keys add even more: TMDB (lots more posters & stills) and Fanart.tv (1080p backdrops, posters, clearart). Click an image, then choose Poster or Still 1–3 — the window stays open so you can pick as many as you like before pressing Close. API keys are stored only on this device
 - **Export**: JPG or PNG at full canvas resolution; carousels export every slide
 - **Share / Copy button**: next to the format picker in the bottom dock — on Android it opens the share sheet with the current slide (pick Instagram or any other app); on Windows it copies the slide to the clipboard so you can paste it anywhere
-- **Story safe-zone guide**: toggle (Layout tab, story formats only) that shades the top and bottom bands Instagram's story UI covers, so you can keep the poster card clear of them. Preview only — never exported
-- **Caption helper**: auto-writes a caption (title, rating, hashtags) that follows the title/rating as you change them; edit it by hand and it stops touching it; "New hashtags" shuffles the set; "Copy caption" copies it to the clipboard
 
 ## Files
 
