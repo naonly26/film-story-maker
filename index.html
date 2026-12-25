@@ -346,6 +346,7 @@
   }
   .pi-actions button:hover { border-color: var(--accent-line); color: var(--text); }
   .pi-actions button.used { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+  .pi-actions button[data-target="3"] { grid-column: 1 / -1; }
   .poster-item.picked { border-color: rgba(58, 214, 190, .35); }
   .poster-item.picked .pi-thumb { position: relative; }
   .poster-item.picked .pi-thumb::after {
@@ -389,7 +390,7 @@
     .fmt-mark { display: inline; letter-spacing: .4px; }
     #fmtList:not(.open-more-sizes) .fmt[data-group="more-sizes"] { display: none; }
     .phone-only { display: block; }
-    .export-intro, .tile-note, .cbox-note { display: none; }
+    .export-intro, .tile-note, .cbox-note, .bd-note { display: none; }
     #titleList { position: fixed; z-index: 80; }
     .file { padding: 11px 13px; }
     .dock { padding: 10px calc(12px + var(--safe-area-inset-right, 0px)) calc(10px + var(--safe-area-inset-bottom, 0px)) calc(12px + var(--safe-area-inset-left, 0px)); }
@@ -472,6 +473,8 @@
       <div class="clip-bar" data-clip="1" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <label class="file"><span>Still 3 · bottom</span><input type="file" accept="image/*" data-slot="2"><em>empty</em></label>
       <div class="clip-bar" data-clip="2" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
+      <label class="file"><span>Backdrop · behind layout</span><input type="file" accept="image/*" data-slot="3"><em>empty</em></label>
+      <p class="note-line bd-note">Backdrop fills the whole frame behind any layout — grids, tiles and the poster card stay on top. On the Story · backdrop layout it is simply Still 1 (drag to pan it there).</p>
       <button class="mini phone-only" id="findStills" type="button">Find stills, clips &amp; posters online…</button>
       <p class="note-line" id="clipHint" hidden>Clips loop in the preview. Tap a clip on the preview to pause or play it, or drag its slider to pick the exact frame — exports use the frame on screen.</p>
       <div id="customBoxes" hidden>
@@ -728,6 +731,11 @@ const FORMATS = {
       { still: 1, x: 0, y: 640, w: 1080, h: 640 },
       { still: 2, x: 0, y: 1280, w: 1080, h: 640 }] }]
   },
+  storybd: {
+    label: 'Story · backdrop', sub: '1080×1920 · still behind poster', out: 'story-backdrop', w: 1080, h: 1920,
+    posterDef: { cx: 540, cy: 960, w: 300 },
+    slides: [{ poster: true, slots: [{ still: 0, x: 0, y: 0, w: 1080, h: 1920 }] }]
+  },
   story2: {
     label: 'Story · 2 rows', sub: '1080×1920', out: 'story-2rows', w: 1080, h: 1920,
     posterDef: { cx: 190, cy: 960, w: 300 },
@@ -913,7 +921,8 @@ const els = {
 };
 const titleList = document.getElementById('titleList');
 
-const stills = [null, null, null];
+const stills = [null, null, null, null];
+const BACKDROP_STILL = 3;
 const poster = { img: null, cx: 190, cy: 960, w: 300, zoom: 1, col: null };
 const overlay = { on: false, text: '', style: 'quote', size: 'md', fx: 0.5, fy: 0.82, scale: 1 };
 const mark = { on: false, handle: '', corner: 'br' };
@@ -946,7 +955,13 @@ function setFileLabel(input, text, has) {
   input.closest('.file').classList.toggle('has', !!has);
 }
 
+function backdropSlot(F) {
+  F = F || curFormat();
+  return { still: BACKDROP_STILL, x: 0, y: 0, w: F.w, h: F.h };
+}
+
 function slotForStill(k) {
+  if (k === BACKDROP_STILL) return backdropSlot();
   let off = null;
   for (const sl of curSlide().slots) if (sl.still === k) { if (sl.on !== false) return sl; off = sl; }
   for (const sd of curFormat().slides) for (const sl of sd.slots) if (sl.still === k && sl.on !== false) return sl;
@@ -2109,28 +2124,35 @@ function drawSlot(c, sl, guides) {
   c.beginPath();
   c.rect(sl.x, sl.y, sl.w, sl.h);
   c.clip();
-  c.fillStyle = '#10141a';
-  c.fillRect(sl.x, sl.y, sl.w, sl.h);
   if (s) {
+    c.fillStyle = '#10141a';
+    c.fillRect(sl.x, sl.y, sl.w, sl.h);
     const m = stillMedia(s);
     if (!s.video || s.video.readyState >= 2) {
       const cov = coverSize(m, sl.w, sl.h);
       const w = cov.w * s.zoom, h = cov.h * s.zoom;
       c.drawImage(m, s.cx - w / 2, s.cy - h / 2, w, h);
     }
-  } else if (guides) {
-    const pad = Math.max(10, Math.min(24, sl.w * 0.08, sl.h * 0.08));
-    c.setLineDash([18, 14]);
-    c.lineWidth = 3;
-    c.strokeStyle = 'rgba(255,255,255,.16)';
-    c.strokeRect(sl.x + pad, sl.y + pad, sl.w - pad * 2, sl.h - pad * 2);
-    c.setLineDash([]);
-    c.fillStyle = 'rgba(255,255,255,.24)';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    const fs = Math.min(34, sl.w * 0.09);
-    c.font = `600 ${fs}px system-ui, Arial, sans-serif`;
-    c.fillText(`Still ${sl.still + 1}`, sl.x + sl.w / 2, sl.y + sl.h / 2);
+  } else {
+    // With a Backdrop image set, empty slots stay transparent so the backdrop shows through (preview keeps the slot outline + label).
+    if (!stills[BACKDROP_STILL] || sl.still === BACKDROP_STILL) {
+      c.fillStyle = '#10141a';
+      c.fillRect(sl.x, sl.y, sl.w, sl.h);
+    }
+    if (guides) {
+      const pad = Math.max(10, Math.min(24, sl.w * 0.08, sl.h * 0.08));
+      c.setLineDash([18, 14]);
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(255,255,255,.16)';
+      c.strokeRect(sl.x + pad, sl.y + pad, sl.w - pad * 2, sl.h - pad * 2);
+      c.setLineDash([]);
+      c.fillStyle = 'rgba(255,255,255,.24)';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      const fs = Math.min(34, sl.w * 0.09);
+      c.font = `600 ${fs}px system-ui, Arial, sans-serif`;
+      c.fillText(`Still ${sl.still + 1}`, sl.x + sl.w / 2, sl.y + sl.h / 2);
+    }
   }
   c.restore();
 }
@@ -2339,6 +2361,7 @@ function reflectSources() {
 }
 
 function backdropActive() {
+  if (stills[BACKDROP_STILL]) return false;
   const m = backdropMode();
   if (m === 'silhouette') return !!poster.img;
   if (m === 'reflect') return reflectSources().length > 0;
@@ -2692,7 +2715,10 @@ function render(guides = true, frameOnly = false) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const mode = backdropMode();
   let painted = false;
-  if (mode === 'silhouette' && poster.img) {
+  if (stills[BACKDROP_STILL]) {
+    drawSlot(ctx, backdropSlot(F), false);
+    painted = true;
+  } else if (mode === 'silhouette' && poster.img) {
     ctx.drawImage(buildSilhouette(F), 0, 0);
     painted = true;
   } else if (mode === 'reflect') {
@@ -2758,7 +2784,7 @@ function inside(p, b) {
 function slotAt(p) {
   const slots = curSlide().slots;
   for (let i = slots.length - 1; i >= 0; i--) if (slots[i].on !== false && inside(p, slots[i])) return slots[i];
-  return null;
+  return stills[BACKDROP_STILL] ? backdropSlot() : null;
 }
 
 let drag = null;
@@ -2987,7 +3013,7 @@ view.addEventListener('drop', e => {
   const b = S.poster ? posterBounds() : null;
   if (b && inside(p, b)) { if (posterStyle() !== 'tile') loadPoster(file); return; }
   const sl = slotAt(p);
-  if (sl) loadStill(sl.still, file);
+  if (sl) loadStill(sl.still, file, document.querySelector(`input[data-slot="${sl.still}"]`));
 });
 
 document.querySelectorAll('input[data-slot]').forEach(input => {
@@ -3333,7 +3359,7 @@ function posterNote(text) {
   posterResults.append(n);
 }
 
-const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3']];
+const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3'], ['3', 'Backdrop']];
 const LOGO_TARGETS = [['logo', 'Title logo']];
 
 function buildImageCard(it) {
@@ -3421,9 +3447,9 @@ async function applyPickedImage(it, target) {
       stills[k] = { img, cx: 0, cy: 0, zoom: 1 };
       placeStill(k);
       const inp = document.querySelector(`input[data-slot="${k}"]`);
-      if (inp) setFileLabel(inp, it.source + ' still', true);
+      if (inp) setFileLabel(inp, it.source + (k === BACKDROP_STILL ? ' backdrop' : ' still'), true);
       render();
-      toast(`Still ${k + 1} set from ${it.source}`);
+      toast(k === BACKDROP_STILL ? `Backdrop set from ${it.source} — it sits behind the whole layout` : `Still ${k + 1} set from ${it.source}`);
     }
     return true;
   } catch (e) {
@@ -3555,8 +3581,8 @@ function renderPosterResults(items, errs, loading) {
   const tip = document.createElement('div');
   tip.className = 'poster-note';
   tip.textContent = loading
-    ? 'Click an image, then choose Poster or Still 1–3 — this window stays open. Still loading the slower sources…'
-    : 'Click an image, then choose Poster or Still 1–3 (title logos go to the Title logo on the poster card). For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
+    ? 'Click an image, then choose Poster, Still 1–3 or Backdrop — this window stays open. Still loading the slower sources…'
+    : 'Click an image, then choose Poster, Still 1–3 or Backdrop (backdrop sits full-frame behind any layout; title logos go to the Title logo on the poster card). For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
   posterResults.append(tip);
   if (badNote) {
     const bn = document.createElement('div');
@@ -3857,7 +3883,7 @@ function setFormat(key) {
   const F = curFormat();
   view.width = F.w;
   view.height = F.h;
-  for (let k = 0; k < 3; k++) if (stills[k]) placeStill(k);
+  for (let k = 0; k < 4; k++) if (stills[k]) placeStill(k);
   poster.cx = F.posterDef.cx;
   poster.cy = F.posterDef.cy;
   poster.w = F.posterDef.w;
@@ -4528,7 +4554,7 @@ function rehydrateClips() {
 }
 
 function collectSession() {
-  const stillLabels = [0, 1, 2].map(k => labelOf(document.querySelector(`input[data-slot="${k}"]`)));
+  const stillLabels = [0, 1, 2, 3].map(k => labelOf(document.querySelector(`input[data-slot="${k}"]`)));
   return {
     v: 1,
     fmt: fmtKey,
@@ -4645,7 +4671,7 @@ async function restoreSession() {
     }
     pendingClipRestore = [];
     if (Array.isArray(s.stills)) {
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 4; k++) {
         const it = s.stills[k];
         const inp = document.querySelector(`input[data-slot="${k}"]`);
         if (!it || !it.src) {
@@ -4700,7 +4726,7 @@ document.getElementById('removePoster').addEventListener('click', () => {
 
 document.getElementById('clearAll').addEventListener('click', () => {
   posterSeq++;
-  for (let k = 0; k < 3; k++) releaseStill(k);
+  for (let k = 0; k < 4; k++) releaseStill(k);
   poster.img = null;
   poster.cx = curFormat().posterDef.cx;
   poster.cy = curFormat().posterDef.cy;
