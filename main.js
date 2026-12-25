@@ -375,6 +375,9 @@ async function tmdbImages(q, key) {
   const backs = (imgs.backdrops || []).filter(b => b.file_path).sort((a, b) => backRank(a) - backRank(b));
   posters.slice(0, 8).forEach(p => items.push({ url: 'https://image.tmdb.org/t/p/w500' + p.file_path, label: label + ' · TMDB poster', kind: 'poster' }));
   backs.slice(0, 10).forEach(b => items.push({ url: 'https://image.tmdb.org/t/p/w1280' + b.file_path, label: label + ' · TMDB still', kind: 'still' }));
+  const logoRank = l => (nullLang(l.iso_639_1) ? 0 : l.iso_639_1 === 'en' ? 1 : l.iso_639_1 === orig ? 2 : 3);
+  const logos = (imgs.logos || []).filter(l => l.file_path && /\.png$/i.test(l.file_path)).sort((a, b) => logoRank(a) - logoRank(b));
+  logos.slice(0, 6).forEach(l => items.push({ url: 'https://image.tmdb.org/t/p/w500' + l.file_path, label: label + ' · TMDB title logo', kind: 'logo' }));
   return items;
 }
 
@@ -532,7 +535,7 @@ ipcMain.handle('search-images', async (event, q, tmdbKey, fanartKey, reqId) => {
   };
   for (const [source, fn] of jobs) {
     Promise.resolve().then(fn).then(list => {
-      for (const it of (list || []).slice(0, 20)) queue.push({ seq: seq++, source, kind: it.kind, label: it.label, url: it.url });
+      for (const it of (list || []).slice(0, 30)) queue.push({ seq: seq++, source, kind: it.kind, label: it.label, url: it.url });
       pending--;
       pump();
     }).catch(err => {

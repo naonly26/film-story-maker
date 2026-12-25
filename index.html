@@ -205,6 +205,13 @@
   #tileBlurOpts { display: flex; flex-direction: column; gap: 6px; }
   #tileBlurOpts[hidden] { display: none; }
   #capScrimWrap[hidden] { display: none; }
+  #layoutFx, #detailsWrap { display: flex; flex-direction: column; gap: 6px; }
+  #detailsOpts { display: flex; flex-direction: column; gap: 8px; }
+  #detailsOpts[hidden] { display: none; }
+  #layoutFx input[type=range], #detailsOpts input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #reviewText { min-height: 64px; }
+  .poster-item.is-logo .pi-thumb img { aspect-ratio: 16 / 9; object-fit: contain; background: #0c1116; }
+  .poster-item.is-logo .pi-actions { grid-template-columns: 1fr; }
   #videoBtn[hidden], #videoHint[hidden] { display: none; }
   .cbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .cbox-grid .field { gap: 3px; }
@@ -440,6 +447,14 @@
           <option value="reflect">Colour reflect (from the stills)</option>
         </select>
       </label>
+      <div id="layoutFx">
+        <label class="field">Film grain <span id="grainVal">0%</span>
+          <input type="range" id="grain" min="0" max="100" step="5" value="0" aria-label="Film grain">
+        </label>
+        <label class="field">Vignette <span id="vignetteVal">0%</span>
+          <input type="range" id="vignette" min="0" max="100" step="5" value="0" aria-label="Vignette">
+        </label>
+      </div>
       <div id="presetWrap">
         <div class="row" style="gap:6px">
           <input type="text" id="presetName" placeholder="Save look as preset…" maxlength="24" autocomplete="off" spellcheck="false">
@@ -483,6 +498,9 @@
           <input type="text" id="title" placeholder="Type a film title…" maxlength="60" autocomplete="off" spellcheck="false">
           <div id="titleList" class="suggest" hidden></div>
         </div>
+      </div>
+      <div id="titleLogoWrap" hidden>
+        <label class="check"><input type="checkbox" id="titleLogoOn"> Title logo (TMDB) instead of title text</label>
       </div>
       <div class="field">Rating
         <div class="star-row">
@@ -530,6 +548,45 @@
         <label class="check">
           <input type="checkbox" id="capScrim"> Dark scrim behind text
         </label>
+      </div>
+      <div id="detailsWrap">
+        <label class="check"><input type="checkbox" id="detailsOn"> Film details &amp; review</label>
+        <div id="detailsOpts" hidden>
+          <div class="row">
+            <label class="field">Year
+              <input type="text" id="fdYear" maxlength="4" inputmode="numeric" placeholder="2023" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field">Runtime (min)
+              <input type="number" id="fdRuntime" min="1" max="999" inputmode="numeric" placeholder="106">
+            </label>
+          </div>
+          <label class="field">Director
+            <input type="text" id="fdDirector" maxlength="40" placeholder="Celine Song" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">Watched
+            <input type="text" id="fdDate" maxlength="32" placeholder="Watched 9 Dec 2026" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="row">
+            <label class="check"><input type="checkbox" id="fdLiked"> ♥ Liked</label>
+            <label class="check"><input type="checkbox" id="fdRewatch"> ↻ Rewatch</label>
+          </div>
+          <div class="field">Review
+            <textarea id="reviewText" rows="3" maxlength="240" placeholder="A short note on the card…" spellcheck="false"></textarea>
+          </div>
+          <div class="row">
+            <label class="field">Review font
+              <select id="reviewFont">
+                <option value="serif">Serif italic</option>
+                <option value="sans">Sans</option>
+                <option value="mono">Mono</option>
+              </select>
+            </label>
+            <label class="field">Review size <span id="reviewSizeVal">100%</span>
+              <input type="range" id="reviewSize" min="70" max="140" step="5" value="100" aria-label="Review text size">
+            </label>
+          </div>
+          <p class="note-line">Shown on the poster card styles (Card, Clean card, Slim caption and the Tile captions). Empty fields are skipped.</p>
+        </div>
       </div>
       <div id="textWrap">
         <label class="check">
@@ -624,7 +681,7 @@
       <button type="button" id="posterSearchBtn">Search</button>
     </div>
     <div class="tmdb-row">
-      <button type="button" class="linkish" id="tmdbToggle">Add a free TMDB API key for lots more posters &amp; film stills</button>
+      <button type="button" class="linkish" id="tmdbToggle">Add a free TMDB API key for lots more posters, stills &amp; title logos</button>
       <div class="tmdb-form" id="tmdbForm" hidden>
         <input type="text" id="tmdbKey" placeholder="Paste your TMDB API key (v3 auth)…" autocomplete="off" spellcheck="false">
         <button type="button" id="tmdbSave">Save</button>
@@ -815,6 +872,24 @@ const els = {
   videoHint: document.getElementById('videoHint'),
   capScrim: document.getElementById('capScrim'),
   capScrimWrap: document.getElementById('capScrimWrap'),
+  grain: document.getElementById('grain'),
+  grainVal: document.getElementById('grainVal'),
+  vignette: document.getElementById('vignette'),
+  vignetteVal: document.getElementById('vignetteVal'),
+  titleLogoWrap: document.getElementById('titleLogoWrap'),
+  titleLogoOn: document.getElementById('titleLogoOn'),
+  detailsOn: document.getElementById('detailsOn'),
+  detailsOpts: document.getElementById('detailsOpts'),
+  fdYear: document.getElementById('fdYear'),
+  fdRuntime: document.getElementById('fdRuntime'),
+  fdDirector: document.getElementById('fdDirector'),
+  fdDate: document.getElementById('fdDate'),
+  fdLiked: document.getElementById('fdLiked'),
+  fdRewatch: document.getElementById('fdRewatch'),
+  reviewText: document.getElementById('reviewText'),
+  reviewFont: document.getElementById('reviewFont'),
+  reviewSize: document.getElementById('reviewSize'),
+  reviewSizeVal: document.getElementById('reviewSizeVal'),
   backdrop: document.getElementById('backdrop'),
   format: document.getElementById('format'),
   posterFile: document.getElementById('posterFile'),
@@ -842,6 +917,9 @@ const stills = [null, null, null];
 const poster = { img: null, cx: 190, cy: 960, w: 300, zoom: 1, col: null };
 const overlay = { on: false, text: '', style: 'quote', size: 'md', fx: 0.5, fy: 0.82, scale: 1 };
 const mark = { on: false, handle: '', corner: 'br' };
+const details = { on: false, year: '', director: '', runtime: '', date: '', liked: false, rewatch: false };
+const review = { text: '', font: 'serif', size: 1 };
+const titleLogo = { img: null, on: false };
 let overlayBox = null;
 let restoring = true;
 
@@ -982,6 +1060,170 @@ function setPosterStyle(v) {
   els.posterStyle.value = ok.includes(v) ? v : 'card';
 }
 
+/* ---------- film details, review, title logo & film fx ---------- */
+
+const META_FAMILY = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif';
+const MONO_FAMILY = '"Cascadia Mono", Consolas, "Courier New", monospace';
+const REVIEW_FONTS = {
+  serif: { it: 'italic ', weight: 400, family: 'Georgia, "Times New Roman", serif' },
+  sans: { it: '', weight: 400, family: META_FAMILY },
+  mono: { it: '', weight: 400, family: MONO_FAMILY },
+};
+
+function grainAmt() {
+  const n = Number(els.grain ? els.grain.value : 0);
+  return Math.max(0, Math.min(100, isFinite(n) ? n : 0)) / 100;
+}
+function setGrain(v) {
+  const n = Math.max(0, Math.min(1, isFinite(Number(v)) ? Number(v) : 0));
+  if (els.grain) els.grain.value = String(Math.round(n * 100));
+}
+function vignetteAmt() {
+  const n = Number(els.vignette ? els.vignette.value : 0);
+  return Math.max(0, Math.min(100, isFinite(n) ? n : 0)) / 100;
+}
+function setVignette(v) {
+  const n = Math.max(0, Math.min(1, isFinite(Number(v)) ? Number(v) : 0));
+  if (els.vignette) els.vignette.value = String(Math.round(n * 100));
+}
+function activeLogo() { return titleLogo.img && titleLogo.on ? titleLogo.img : null; }
+function fitLogo(img, maxW, maxH) {
+  const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+  const k = Math.min(maxW / iw, maxH / ih);
+  return { w: iw * k, h: ih * k };
+}
+function drawFitLogo(c, img, cx, top, maxW, maxH, scale, shadow) {
+  const f = fitLogo(img, maxW, maxH);
+  c.save();
+  if (shadow) {
+    c.shadowColor = 'rgba(0,0,0,.78)';
+    c.shadowBlur = 12 * scale;
+    c.shadowOffsetY = 3 * scale;
+  }
+  c.drawImage(img, cx - f.w / 2, top + (maxH - f.h) / 2, f.w, f.h);
+  c.restore();
+  return f;
+}
+function detailSegs() {
+  if (!details.on) return [];
+  const segs = [];
+  const y = details.year.trim(), dir = details.director.trim(), rt = details.runtime.trim();
+  if (y) segs.push({ t: y, c: 'rgba(255,255,255,.84)' });
+  if (dir) segs.push({ t: 'Dir. ' + dir, c: 'rgba(255,255,255,.84)' });
+  if (rt) segs.push({ t: rt + ' min', c: 'rgba(255,255,255,.84)' });
+  if (details.liked) segs.push({ t: '♥ Liked', c: '#ff9a4d' });
+  if (details.rewatch) segs.push({ t: '↻ Rewatch', c: '#4fc3f7' });
+  return segs;
+}
+function dateLine() { return details.on ? details.date.trim().toUpperCase() : ''; }
+function reviewBody() { return details.on ? review.text.trim() : ''; }
+function reviewFontCss(fs) {
+  const f = REVIEW_FONTS[review.font] || REVIEW_FONTS.serif;
+  return `${f.it}${f.weight} ${fs}px ${f.family}`;
+}
+function fitSegs(c, segs, maxW, fs, weight) {
+  const font = sz => `${weight || 600} ${sz}px ${META_FAMILY}`;
+  c.save();
+  c.font = font(fs);
+  const totalW = () => segs.reduce((a, s) => a + c.measureText(s.t).width, 0) + c.measureText(' · ').width * Math.max(0, segs.length - 1);
+  let w = totalW();
+  while (w > maxW && fs > 6) { fs -= 0.25; c.font = font(fs); w = totalW(); }
+  const sw = c.measureText(' · ').width;
+  c.restore();
+  return { fs, sepW: sw, w, font: font(fs) };
+}
+function drawSegs(c, segs, cx, baseY, maxW, fs, weight, shadow) {
+  if (!segs.length) return 0;
+  const F = fitSegs(c, segs, maxW, fs, weight);
+  c.save();
+  if (shadow) {
+    c.shadowColor = 'rgba(0,0,0,.8)';
+    c.shadowBlur = F.fs * 0.7;
+    c.shadowOffsetY = F.fs * 0.08;
+  }
+  c.font = F.font;
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  let x = cx - F.w / 2;
+  for (let i = 0; i < segs.length; i++) {
+    c.fillStyle = segs[i].c;
+    c.fillText(segs[i].t, x, baseY);
+    x += c.measureText(segs[i].t).width;
+    if (i < segs.length - 1) {
+      c.fillStyle = 'rgba(255,255,255,.42)';
+      c.fillText(' · ', x, baseY);
+      x += F.sepW;
+    }
+  }
+  c.restore();
+  return F.w;
+}
+function segsWidth(c, segs, maxW, fs, weight) {
+  return segs.length ? fitSegs(c, segs, maxW, fs, weight).w : 0;
+}
+function wrapReview(c, text, maxW, maxLines, fontCss) {
+  if (!text) return [];
+  c.save();
+  c.font = fontCss;
+  let lines = wrapText(c, text, maxW);
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && c.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.replace(/[\s.,;:!?]+$/, '') + '…';
+  }
+  c.restore();
+  return lines;
+}
+function reviewPlan(c, text, maxW, fs, maxLines) {
+  const font = reviewFontCss(fs);
+  const lines = wrapReview(c, text, maxW, maxLines, font);
+  const lh = fs * 1.42;
+  c.save();
+  c.font = font;
+  const w = Math.max(0, ...lines.map(l => c.measureText(l).width));
+  c.restore();
+  return { lines, font, fs, lh, w, h: lines.length ? (lines.length - 1) * lh + fs : 0 };
+}
+function drawReview(c, plan, cx, top, shadow) {
+  if (!plan || !plan.lines.length) return;
+  c.save();
+  if (shadow) {
+    c.shadowColor = 'rgba(0,0,0,.82)';
+    c.shadowBlur = plan.fs * 0.6;
+    c.shadowOffsetY = plan.fs * 0.06;
+  }
+  c.font = plan.font;
+  c.textAlign = 'center';
+  c.textBaseline = 'top';
+  c.fillStyle = '#F7F4EE';
+  plan.lines.forEach((ln, i) => { if (ln) c.fillText(ln, cx, top + i * plan.lh); });
+  c.restore();
+}
+function drawDateLine(c, text, cx, baseY, fs, shadow) {
+  if (!text) return;
+  c.save();
+  if (shadow) {
+    c.shadowColor = 'rgba(0,0,0,.8)';
+    c.shadowBlur = fs * 0.7;
+    c.shadowOffsetY = fs * 0.08;
+  }
+  c.font = `600 ${fs}px ${MONO_FAMILY}`;
+  c.fillStyle = 'rgba(255,255,255,.66)';
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillText(text, cx, baseY);
+  c.restore();
+}
+function dateWidth(c, text, fs) {
+  if (!text) return 0;
+  c.save();
+  c.font = `600 ${fs}px ${MONO_FAMILY}`;
+  const w = c.measureText(text).width;
+  c.restore();
+  return w;
+}
+
 function posterTitleFit(c, text, maxW, startSize, minSize) {
   let size = startSize;
   c.font = `bold ${size}px Arial, sans-serif`;
@@ -1001,21 +1243,53 @@ function cleanLayout(c, W, maxW) {
   const s = W / CARD_BASE_W;
   const pw = W, ph = W * (CARD_PH / CARD_PW);
   const title = els.title.value.trim();
-  let tw = 0, txt = '', fsize = 23 * s;
-  if (title) {
+  const logo = activeLogo();
+  const segs = detailSegs();
+  const date = dateLine();
+  const body = reviewBody();
+  let tw = 0, txt = '', fsize = 23 * s, logoFit = null;
+  if (logo) {
+    logoFit = fitLogo(logo, maxW, 42 * s);
+    tw = logoFit.w;
+  } else if (title) {
     const t = posterTitleFit(c, title, maxW, fsize, 10 * s);
     fsize = t.size; txt = t.txt;
     tw = Math.min(maxW, c.measureText(txt).width);
   }
-  const strip = 78 * s;
-  return { s, pw, ph, tw, txt, fsize, strip, w: Math.max(pw, tw), h: ph + strip };
+  const titleH = logoFit ? logoFit.h + 8 * s : (txt ? fsize * 1.12 : 0);
+  const starsR = 10 * s;
+  const starsCy = (txt || logoFit ? titleH + 24 * s : 26 * s);
+  let sb = starsCy + starsR;
+  const colW = Math.min(maxW, Math.max(pw, tw));
+  const metaFs = 11.5 * s;
+  const metaBase = segs.length ? sb + 15 * s : 0;
+  if (segs.length) sb = metaBase;
+  const dateFs = 10.5 * s;
+  const dateBase = date ? sb + 15 * s : 0;
+  if (date) sb = dateBase;
+  let rev = null;
+  if (body) {
+    rev = reviewPlan(c, body, colW, 12.5 * s * review.size, 9);
+    rev.top = sb + 9 * s;
+    sb = rev.top + rev.h;
+  }
+  const strip = sb + 18 * s;
+  const w = Math.max(pw, tw, segsWidth(c, segs, colW, metaFs, 600), dateWidth(c, date, dateFs), rev ? rev.w : 0);
+  return { s, pw, ph, tw, txt, fsize, logoFit, strip, starsCy, metaFs, metaBase, segs, dateFs, dateBase, date, rev, maxW, colW, w, h: ph + strip };
 }
 
 function captionLayout(c, W, maxW) {
   const s = W / CARD_BASE_W;
   const title = els.title.value.trim();
-  let tw = 0, txt = '', fsize = 26 * s;
-  if (title) {
+  const logo = activeLogo();
+  const segs = detailSegs();
+  const date = dateLine();
+  const body = reviewBody();
+  let tw = 0, txt = '', fsize = 26 * s, logoFit = null;
+  if (logo) {
+    logoFit = fitLogo(logo, maxW, 44 * s);
+    tw = logoFit.w;
+  } else if (title) {
     const t = posterTitleFit(c, title, maxW, fsize, 11 * s);
     fsize = t.size; txt = t.txt;
     tw = Math.min(maxW, c.measureText(txt).width);
@@ -1023,9 +1297,27 @@ function captionLayout(c, W, maxW) {
   const starR = 10 * s, starGap = 26 * s;
   const starsW = starGap * 4 + starR * 2;
   const gap = 8 * s;
-  const textH = title ? fsize + 5 * s : 0;
-  const starsCy = textH + (title ? gap : 0) + starR;
-  return { s, tw, txt, fsize, starR, starsW, starsCy, w: Math.max(tw, starsW, 40 * s), h: starsCy + starR };
+  const textH = logoFit ? logoFit.h + 5 * s : (txt ? fsize + 5 * s : 0);
+  const starsCy = textH + (txt || logoFit ? gap : 0) + starR;
+  let sb = starsCy + starR;
+  const colW = Math.min(maxW, Math.max(320 * s, tw));
+  const metaFs = 11.5 * s;
+  const metaBase = segs.length ? sb + 15 * s : 0;
+  if (segs.length) sb = metaBase;
+  const dateFs = 10.5 * s;
+  const dateBase = date ? sb + 15 * s : 0;
+  if (date) sb = dateBase;
+  let rev = null;
+  if (body) {
+    rev = reviewPlan(c, body, colW, 13 * s * review.size, 9);
+    rev.top = sb + 9 * s;
+    sb = rev.top + rev.h;
+  }
+  return {
+    s, tw, txt, fsize, logoFit, starR, starsW, starsCy, metaFs, metaBase, segs, dateFs, dateBase, date, rev, maxW, colW,
+    w: Math.max(tw, starsW, 40 * s, segsWidth(c, segs, colW, metaFs, 600), dateWidth(c, date, dateFs), rev ? rev.w : 0),
+    h: sb,
+  };
 }
 
 function posterTileCell() {
@@ -1096,6 +1388,8 @@ function syncPosterStyleUi() {
   if (els.tileMatchVal) els.tileMatchVal.textContent = Math.round(tileMatch() * 100) + '%';
   if (els.tileLightVal) els.tileLightVal.textContent = Math.round(tileLight() * 100) + '%';
   if (els.tileBlueVal) els.tileBlueVal.textContent = Math.round(tileBlue() * 100) + '%';
+  if (els.grainVal) els.grainVal.textContent = Math.round(grainAmt() * 100) + '%';
+  if (els.vignetteVal) els.vignetteVal.textContent = Math.round(vignetteAmt() * 100) + '%';
 }
 
 function rgbStr(col) { return `rgb(${col[0]},${col[1]},${col[2]})`; }
@@ -1315,6 +1609,38 @@ customUi.btns.forEach((b, i) => b.addEventListener('click', () => selectBox(i)))
 if (customUi.del) customUi.del.addEventListener('click', () => deleteBox(customSel));
 [customUi.X, customUi.Y, customUi.W, customUi.H].forEach(el => el.addEventListener('change', applyBoxInputs));
 
+function cardLayout(c) {
+  const s = poster.w / CARD_BASE_W;
+  const pw = CARD_PW * s;
+  const logo = activeLogo();
+  const segs = detailSegs();
+  const date = dateLine();
+  const body = reviewBody();
+  let tb = CARD_TITLE_Y * s;
+  let logoFit = null, logoTop = 0;
+  if (logo) {
+    logoFit = fitLogo(logo, pw, 40 * s);
+    logoTop = (CARD_PAD + CARD_PH + 8) * s;
+    tb = logoTop + logoFit.h;
+  }
+  const metaFs = 11.5 * s;
+  const metaBase = segs.length ? tb + 15 * s : 0;
+  const starsCy = (segs.length ? metaBase : tb) + 25 * s;
+  let sb = starsCy + 10 * s;
+  const dateFs = 10.5 * s;
+  const dateBase = date ? sb + 15 * s : 0;
+  if (date) sb = dateBase;
+  let rev = null;
+  if (body) {
+    rev = reviewPlan(c, body, pw, 12.4 * s * review.size, 9);
+    rev.top = sb + 10 * s;
+    sb = rev.top + rev.h;
+  }
+  const footY = sb + 22 * s;
+  const H = footY + 22 * s;
+  return { s, pw, logoFit, logoTop, segs, metaFs, metaBase, starsCy, dateFs, dateBase, date, rev, footY, H };
+}
+
 function posterBounds() {
   if (!poster.img) return null;
   const st = posterStyle();
@@ -1325,7 +1651,7 @@ function posterBounds() {
   }
   const W = poster.w, s = W / CARD_BASE_W;
   if (st === 'card') {
-    const H = CARD_BASE_H * s;
+    const H = cardLayout(ctx).H;
     return { x: poster.cx - W / 2, y: poster.cy - H / 2, w: W, h: H };
   }
   if (st === 'clean') {
@@ -1448,7 +1774,9 @@ function drawCleanPoster(c) {
   c.restore();
   const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
   const ty = y + L.ph;
-  if (L.txt) {
+  if (L.logoFit) {
+    drawFitLogo(c, activeLogo(), poster.cx, ty + 4 * s, L.maxW, L.logoFit.h, s, true);
+  } else if (L.txt) {
     c.save();
     c.shadowColor = 'rgba(0,0,0,.8)';
     c.shadowBlur = 14 * s;
@@ -1464,8 +1792,11 @@ function drawCleanPoster(c) {
   c.shadowColor = 'rgba(0,0,0,.75)';
   c.shadowBlur = 10 * s;
   c.shadowOffsetY = 2 * s;
-  drawStars(c, poster.cx, ty + (L.txt ? L.fsize * 1.12 + 24 * s : 26 * s), rating, s);
+  drawStars(c, poster.cx, ty + L.starsCy, rating, s);
   c.restore();
+  if (L.segs.length) drawSegs(c, L.segs, poster.cx, ty + L.metaBase, L.colW, L.metaFs, 600, true);
+  if (L.date) drawDateLine(c, L.date, poster.cx, ty + L.dateBase, L.dateFs, true);
+  if (L.rev) drawReview(c, L.rev, poster.cx, ty + L.rev.top, true);
 }
 
 function drawScrim(c, x, y, w, h, rad) {
@@ -1484,10 +1815,12 @@ function drawCaptionPoster(c) {
   const top = poster.cy - L.h / 2;
   const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
   if (capScrimOn()) {
-    const bw = Math.max(L.tw, L.starsW), padX = 16 * s, padY = 11 * s;
+    const bw = L.w, padX = 16 * s, padY = 11 * s;
     drawScrim(c, poster.cx - bw / 2 - padX, top - padY, bw + padX * 2, L.h + padY * 2, 13 * s);
   }
-  if (L.txt) {
+  if (L.logoFit) {
+    drawFitLogo(c, activeLogo(), poster.cx, top + 1 * s, L.maxW, L.logoFit.h, s, true);
+  } else if (L.txt) {
     c.save();
     c.shadowColor = 'rgba(0,0,0,.8)';
     c.shadowBlur = 14 * s;
@@ -1505,22 +1838,46 @@ function drawCaptionPoster(c) {
   c.shadowOffsetY = 2 * s;
   drawStars(c, poster.cx, top + L.starsCy, rating, s);
   c.restore();
+  if (L.segs.length) drawSegs(c, L.segs, poster.cx, top + L.metaBase, L.colW, L.metaFs, 600, true);
+  if (L.date) drawDateLine(c, L.date, poster.cx, top + L.dateBase, L.dateFs, true);
+  if (L.rev) drawReview(c, L.rev, poster.cx, top + L.rev.top, true);
 }
 
 function tileCaptionMetrics(c, sl, unit) {
   const title = els.title.value.trim();
+  const logo = activeLogo();
+  const segs = detailSegs();
+  const date = dateLine();
+  const body = reviewBody();
+  const maxW = sl.w - unit * 0.14;
   const fs = Math.max(14, unit * 0.055);
-  let txt = '', size = fs;
-  if (title) {
-    const t = posterTitleFit(c, title, sl.w - unit * 0.14, fs, fs * 0.5);
+  let txt = '', size = fs, logoFit = null;
+  if (logo) {
+    logoFit = fitLogo(logo, maxW, Math.max(18, unit * 0.075));
+  } else if (title) {
+    const t = posterTitleFit(c, title, maxW, fs, fs * 0.5);
     size = t.size; txt = t.txt;
   }
   const starS = unit * 0.0021;
-  const titleH = txt ? size * 1.08 : 0;
-  const gap = txt ? unit * 0.028 : 0;
+  const titleH = logoFit ? logoFit.h : (txt ? size * 1.08 : 0);
+  const gap = (logoFit || txt) ? unit * 0.028 : 0;
   const starsH = 20 * starS;
-  const padB = unit * 0.06, padT = unit * 0.045;
-  return { txt, size, starS, titleH, gap, starsH, padT, h: padT + titleH + gap + starsH + padB };
+  const padT = unit * 0.045, padB = unit * 0.06;
+  const starsBottom = padT + titleH + gap + starsH;
+  let yb = starsBottom;
+  const metaFs = Math.max(9, unit * 0.036);
+  const metaBase = segs.length ? yb + unit * 0.05 : 0;
+  if (segs.length) yb = metaBase;
+  const dateFs = Math.max(8, unit * 0.032);
+  const dateBase = date ? yb + unit * 0.048 : 0;
+  if (date) yb = dateBase;
+  let rev = null;
+  if (body) {
+    rev = reviewPlan(c, body, sl.w - unit * 0.2, Math.max(11, unit * 0.042 * review.size), 6);
+    rev.top = yb + unit * 0.036;
+    yb = rev.top + rev.h;
+  }
+  return { txt, size, logoFit, starS, titleH, gap, starsH, padT, padB, starsBottom, metaFs, metaBase, segs, dateFs, dateBase, date, rev, maxW, h: yb + padB };
 }
 
 function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
@@ -1531,9 +1888,11 @@ function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
     c.save();
     c.font = `bold ${M.size}px Arial, sans-serif`;
     const tw = M.txt ? Math.min(sl.w - unit * 0.08, c.measureText(M.txt).width) : 0;
-    const bw = Math.max(tw, 124 * M.starS);
+    const starsW = 124 * M.starS;
+    const bw = Math.max(tw, starsW, M.logoFit ? M.logoFit.w : 0,
+      segsWidth(c, M.segs, M.maxW, M.metaFs, 600), dateWidth(c, M.date, M.dateFs), M.rev ? M.rev.w : 0);
     const padX = unit * 0.035, padY = unit * 0.024;
-    drawScrim(c, cx - bw / 2 - padX, top + M.padT - padY, bw + padX * 2, M.titleH + M.gap + M.starsH + padY * 2, unit * 0.03);
+    drawScrim(c, cx - bw / 2 - padX, top + M.padT - padY, bw + padX * 2, M.h - M.padT - M.padB + padY * 2, unit * 0.03);
     c.restore();
   }
   let y = top + M.padT;
@@ -1543,7 +1902,10 @@ function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
     c.shadowBlur = unit * 0.035;
     c.shadowOffsetY = unit * 0.008;
   }
-  if (M.txt) {
+  if (M.logoFit) {
+    drawFitLogo(c, activeLogo(), cx, y, M.maxW, M.logoFit.h, unit / 850, withShadow);
+    y += M.titleH + M.gap;
+  } else if (M.txt) {
     c.font = `bold ${M.size}px Arial, sans-serif`;
     c.fillStyle = '#fff';
     c.textAlign = 'center';
@@ -1553,6 +1915,9 @@ function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
   }
   drawStars(c, cx, y + M.starsH / 2, rating, M.starS);
   c.restore();
+  if (M.segs.length) drawSegs(c, M.segs, cx, top + M.metaBase, M.maxW, M.metaFs, 600, withShadow);
+  if (M.date) drawDateLine(c, M.date, cx, top + M.dateBase, M.dateFs, withShadow);
+  if (M.rev) drawReview(c, M.rev, cx, top + M.rev.top, withShadow);
 }
 
 function drawPosterTile(c, sl) {
@@ -1679,7 +2044,8 @@ function drawPoster(c) {
   const W = poster.w, s = W / CARD_BASE_W;
   const pw = CARD_PW * s, ph = CARD_PH * s;
   if (st === 'card') {
-    const H = CARD_BASE_H * s;
+    const L = cardLayout(c);
+    const H = L.H;
     const x = poster.cx - W / 2, y = poster.cy - H / 2;
     c.save();
     c.shadowColor = 'rgba(0,0,0,.5)';
@@ -1699,8 +2065,11 @@ function drawPoster(c) {
     drawCover(c, poster.img, px, py, pw, ph);
     c.restore();
 
+    const logo = activeLogo();
     const title = els.title.value.trim();
-    if (title) {
+    if (logo) {
+      drawFitLogo(c, logo, x + W / 2, y + L.logoTop, pw, L.logoFit.h, s, false);
+    } else if (title) {
       let size = 23 * s;
       c.font = `bold ${size}px Arial, sans-serif`;
       while (c.measureText(title).width > pw && size > 9 * s) {
@@ -1718,8 +2087,11 @@ function drawPoster(c) {
       c.fillText(txt, x + W / 2, y + CARD_TITLE_Y * s);
     }
     const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
-    drawStars(c, x + W / 2, y + CARD_STARS_Y * s, rating, s);
-    drawLetterboxd(c, x + W / 2, y + CARD_FOOT_Y * s, s);
+    drawStars(c, x + W / 2, y + L.starsCy, rating, s);
+    if (L.segs.length) drawSegs(c, L.segs, x + W / 2, y + L.metaBase, pw, L.metaFs, 600, false);
+    if (L.date) drawDateLine(c, L.date, x + W / 2, y + L.dateBase, L.dateFs, false);
+    if (L.rev) drawReview(c, L.rev, x + W / 2, y + L.rev.top, false);
+    drawLetterboxd(c, x + W / 2, y + L.footY, s);
   } else {
     const px = poster.cx - pw / 2, py = poster.cy - ph / 2;
     c.save();
@@ -2277,6 +2649,44 @@ function drawSafeZones(F) {
   ctx.restore();
 }
 
+let grainCanvas = null;
+function filmGrainPattern(c) {
+  if (!grainCanvas) {
+    grainCanvas = document.createElement('canvas');
+    grainCanvas.width = grainCanvas.height = 160;
+    const g = grainCanvas.getContext('2d');
+    const im = g.createImageData(160, 160);
+    const d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = 128 + Math.round((Math.random() + Math.random() + Math.random() - 1.5) * 90);
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  return c.createPattern(grainCanvas, 'repeat');
+}
+
+function drawFilmFx(c, F) {
+  const g = grainAmt(), v = vignetteAmt();
+  if (g <= 0 && v <= 0) return;
+  c.save();
+  if (v > 0) {
+    const r0 = Math.min(F.w, F.h) * 0.32, r1 = Math.max(F.w, F.h) * 0.74;
+    const gr = c.createRadialGradient(F.w / 2, F.h / 2, r0, F.w / 2, F.h / 2, r1);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, `rgba(0,0,0,${(0.85 * v).toFixed(3)})`);
+    c.fillStyle = gr;
+    c.fillRect(0, 0, F.w, F.h);
+  }
+  if (g > 0) {
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = Math.min(1, 0.9 * g);
+    c.fillStyle = filmGrainPattern(c);
+    c.fillRect(0, 0, F.w, F.h);
+  }
+  c.restore();
+}
+
 function render(guides = true, frameOnly = false) {
   const F = curFormat(), S = curSlide();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2308,7 +2718,10 @@ function render(guides = true, frameOnly = false) {
   if (S.poster && posterStyle() !== 'tile') drawPoster(ctx);
   drawOverlay(ctx, F);
   drawWatermark(ctx, F);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawFilmFx(ctx, F);
   if (guides) {
+    ctx.setTransform(t.k, 0, 0, t.k, t.ox, t.oy);
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,.10)';
     ctx.lineWidth = 2;
@@ -2866,7 +3279,7 @@ function setTmdbKey(k) {
 function updateTmdbUi() {
   tmdbToggle.textContent = getTmdbKey()
     ? 'TMDB API key saved ✓ — click to change or remove'
-    : 'Add a free TMDB API key for lots more posters & film stills';
+    : 'Add a free TMDB API key for lots more posters, stills & title logos';
 }
 function getFanartKey() {
   try { return localStorage.getItem('fsm_fanart_key') || ''; } catch (e) { return ''; }
@@ -2921,10 +3334,11 @@ function posterNote(text) {
 }
 
 const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3']];
+const LOGO_TARGETS = [['logo', 'Title logo']];
 
 function buildImageCard(it) {
   const card = document.createElement('div');
-  card.className = 'poster-item' + (it.kind === 'still' ? ' is-still' : '');
+  card.className = 'poster-item' + (it.kind === 'still' ? ' is-still' : '') + (it.kind === 'logo' ? ' is-logo' : '');
   const thumb = document.createElement('button');
   thumb.type = 'button';
   thumb.className = 'pi-thumb';
@@ -2941,7 +3355,7 @@ function buildImageCard(it) {
   sp.append(src);
   const actions = document.createElement('div');
   actions.className = 'pi-actions';
-  for (const [target, label] of PICK_TARGETS) {
+  for (const [target, label] of (it.kind === 'logo' ? LOGO_TARGETS : PICK_TARGETS)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.target = target;
@@ -2994,6 +3408,12 @@ async function applyPickedImage(it, target) {
       posterSeq++;
       await usePosterData(it.data, it.source + ' poster');
       toast(`Poster set from ${it.source}`);
+    } else if (target === 'logo') {
+      titleLogo.img = await dataUrlToImage(it.data);
+      titleLogo.on = true;
+      syncTitleLogoUi();
+      render();
+      toast(`Title logo set from ${it.source} — it replaces the title text on the poster card`);
     } else {
       const k = Number(target);
       const img = await dataUrlToImage(it.data);
@@ -3136,7 +3556,7 @@ function renderPosterResults(items, errs, loading) {
   tip.className = 'poster-note';
   tip.textContent = loading
     ? 'Click an image, then choose Poster or Still 1–3 — this window stays open. Still loading the slower sources…'
-    : 'Click an image, then choose Poster or Still 1–3. For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
+    : 'Click an image, then choose Poster or Still 1–3 (title logos go to the Title logo on the poster card). For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
   posterResults.append(tip);
   if (badNote) {
     const bn = document.createElement('div');
@@ -3146,7 +3566,9 @@ function renderPosterResults(items, errs, loading) {
   }
   if (showClips) renderClipSection('Clips & trailers', posterClips);
   renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', its.filter(i => i.kind === 'still'));
-  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', its.filter(i => i.kind !== 'still'));
+  const logos = its.filter(i => i.kind === 'logo');
+  if (logos.length) renderImageSection('Title logos (TMDB)', '', logos);
+  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', its.filter(i => i.kind !== 'still' && i.kind !== 'logo'));
 }
 
 function titleLabel(f) {
@@ -3342,6 +3764,25 @@ document.getElementById('fanartSave').addEventListener('click', () => {
 posterModal.addEventListener('mousedown', e => { if (e.target === posterModal) closePosterModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !posterModal.hidden) closePosterModal(); });
 
+function syncDetailsUi() {
+  if (els.detailsOn) els.detailsOn.checked = details.on;
+  if (els.detailsOpts) els.detailsOpts.hidden = !details.on;
+  if (els.fdYear) els.fdYear.value = details.year;
+  if (els.fdDirector) els.fdDirector.value = details.director;
+  if (els.fdRuntime) els.fdRuntime.value = details.runtime;
+  if (els.fdDate) els.fdDate.value = details.date;
+  if (els.fdLiked) els.fdLiked.checked = details.liked;
+  if (els.fdRewatch) els.fdRewatch.checked = details.rewatch;
+  if (els.reviewText) els.reviewText.value = review.text;
+  if (els.reviewFont) els.reviewFont.value = review.font;
+  if (els.reviewSize) els.reviewSize.value = String(Math.round(review.size * 100));
+  if (els.reviewSizeVal) els.reviewSizeVal.textContent = Math.round(review.size * 100) + '%';
+}
+function syncTitleLogoUi() {
+  if (els.titleLogoWrap) els.titleLogoWrap.hidden = !titleLogo.img;
+  if (els.titleLogoOn) els.titleLogoOn.checked = !!(titleLogo.img && titleLogo.on);
+}
+
 els.rating.addEventListener('input', render);
 els.posterStyle.addEventListener('change', () => { clampTileZoom(poster.zoom); clampPoster(); render(); });
 els.tileLook.addEventListener('change', () => { clampTileZoom(poster.zoom); render(); });
@@ -3351,6 +3792,24 @@ els.tileBlue.addEventListener('input', () => { syncPosterStyleUi(); render(); })
 els.tileBest.addEventListener('click', moveTileToBestCell);
 els.capScrim.addEventListener('change', () => render());
 els.backdrop.addEventListener('change', render);
+els.grain.addEventListener('input', () => { syncPosterStyleUi(); render(); });
+els.vignette.addEventListener('input', () => { syncPosterStyleUi(); render(); });
+els.titleLogoOn.addEventListener('change', () => { titleLogo.on = els.titleLogoOn.checked; render(); });
+els.detailsOn.addEventListener('change', () => { details.on = els.detailsOn.checked; syncDetailsUi(); render(); });
+els.fdYear.addEventListener('input', () => { details.year = els.fdYear.value; render(); });
+els.fdDirector.addEventListener('input', () => { details.director = els.fdDirector.value; render(); });
+els.fdRuntime.addEventListener('input', () => { details.runtime = els.fdRuntime.value; render(); });
+els.fdDate.addEventListener('input', () => { details.date = els.fdDate.value; render(); });
+els.fdLiked.addEventListener('change', () => { details.liked = els.fdLiked.checked; render(); });
+els.fdRewatch.addEventListener('change', () => { details.rewatch = els.fdRewatch.checked; render(); });
+els.reviewText.addEventListener('input', () => { review.text = els.reviewText.value; render(); });
+els.reviewFont.addEventListener('change', () => { review.font = REVIEW_FONTS[els.reviewFont.value] ? els.reviewFont.value : 'serif'; render(); });
+els.reviewSize.addEventListener('input', () => {
+  const n = Number(els.reviewSize.value);
+  review.size = Math.max(0.7, Math.min(1.4, (isFinite(n) ? n : 100) / 100));
+  els.reviewSizeVal.textContent = Math.round(review.size * 100) + '%';
+  render();
+});
 
 function updateExportLabel() {
   const F = curFormat();
@@ -3902,6 +4361,10 @@ function currentLook() {
     ext: els.format.value,
     text: { on: overlay.on, style: overlay.style, size: overlay.size },
     wm: { on: mark.on, handle: mark.handle, corner: mark.corner },
+    details: { on: details.on, liked: details.liked, rewatch: details.rewatch },
+    review: { font: review.font, size: review.size },
+    logoOn: !!(titleLogo.img && titleLogo.on),
+    grain: grainAmt(), vignette: vignetteAmt(),
   };
 }
 function applyLook(p) {
@@ -3913,6 +4376,18 @@ function applyLook(p) {
   els.capScrim.checked = !!p.capScrim;
   els.backdrop.value = p.backdrop && els.backdrop.querySelector(`option[value="${p.backdrop}"]`) ? p.backdrop : 'none';
   els.safeZone.checked = !!p.safeZone;
+  details.on = !!(p.details && p.details.on);
+  details.liked = !!(p.details && p.details.liked);
+  details.rewatch = !!(p.details && p.details.rewatch);
+  review.font = p.review && REVIEW_FONTS[p.review.font] ? p.review.font : 'serif';
+  const rs = p.review && isFinite(Number(p.review.size)) ? Number(p.review.size) : 1;
+  review.size = Math.max(0.7, Math.min(1.4, rs));
+  syncDetailsUi();
+  titleLogo.on = !!(p.logoOn && titleLogo.img);
+  syncTitleLogoUi();
+  setGrain(isFinite(Number(p.grain)) ? Number(p.grain) : 0);
+  setVignette(isFinite(Number(p.vignette)) ? Number(p.vignette) : 0);
+  syncPosterStyleUi();
   if (p.text) {
     overlay.on = !!p.text.on;
     overlay.style = OVERLAY_STYLES[p.text.style] ? p.text.style : 'quote';
@@ -4073,6 +4548,11 @@ function collectSession() {
     captionTouched,
     captionSeed,
     overlay: { on: overlay.on, text: overlay.text, style: overlay.style, size: overlay.size, fx: overlay.fx, fy: overlay.fy, scale: overlay.scale },
+    details: { on: details.on, year: details.year, director: details.director, runtime: details.runtime, date: details.date, liked: details.liked, rewatch: details.rewatch },
+    review: { text: review.text, font: review.font, size: review.size },
+    titleLogo: titleLogo.img ? { src: titleLogo.img.src, on: titleLogo.on } : null,
+    grain: grainAmt(),
+    vignette: vignetteAmt(),
     stills: stills.map((s, k) => {
       if (!s) return null;
       if (s.video) {
@@ -4107,6 +4587,32 @@ async function restoreSession() {
     poster.zoom = 1;
     els.backdrop.value = s.backdrop && els.backdrop.querySelector(`option[value="${s.backdrop}"]`) ? s.backdrop : 'none';
     els.safeZone.checked = !!s.safeZone;
+    const d = s.details || {};
+    details.on = !!d.on;
+    details.year = String(d.year || '');
+    details.director = String(d.director || '');
+    details.runtime = String(d.runtime || '');
+    details.date = String(d.date || '');
+    details.liked = !!d.liked;
+    details.rewatch = !!d.rewatch;
+    const rv = s.review || {};
+    review.text = String(rv.text || '');
+    review.font = REVIEW_FONTS[rv.font] ? rv.font : 'serif';
+    const rsz = Number(rv.size);
+    review.size = Math.max(0.7, Math.min(1.4, isFinite(rsz) && rsz > 0 ? rsz : 1));
+    syncDetailsUi();
+    titleLogo.img = null;
+    titleLogo.on = false;
+    if (s.titleLogo && s.titleLogo.src) {
+      try {
+        titleLogo.img = await dataUrlToImage(s.titleLogo.src);
+        titleLogo.on = s.titleLogo.on !== false;
+      } catch (e) { titleLogo.img = null; titleLogo.on = false; }
+    }
+    syncTitleLogoUi();
+    setGrain(isFinite(Number(s.grain)) ? Number(s.grain) : 0);
+    setVignette(isFinite(Number(s.vignette)) ? Number(s.vignette) : 0);
+    syncPosterStyleUi();
     els.format.value = s.ext === 'png' ? 'png' : 'jpg';
     if (s.overlay) {
       overlay.on = !!s.overlay.on;
@@ -4219,6 +4725,11 @@ document.getElementById('clearAll').addEventListener('click', () => {
   captionTouched = false;
   overlay.on = false; overlay.text = ''; overlay.fx = 0.5; overlay.fy = 0.82; overlay.scale = 1;
   syncOverlayUi();
+  details.on = false; details.year = ''; details.director = ''; details.runtime = ''; details.date = ''; details.liked = false; details.rewatch = false;
+  review.text = ''; review.font = 'serif'; review.size = 1;
+  titleLogo.img = null; titleLogo.on = false;
+  setGrain(0); setVignette(0);
+  syncDetailsUi(); syncTitleLogoUi(); syncPosterStyleUi();
   renderStarPick();
   render();
   clearTimeout(saveTimer);
@@ -4307,6 +4818,9 @@ if (checkUpdatesBtn && window.filmApp && window.filmApp.checkForUpdate) {
 buildFormatButtons();
 loadMark();
 syncWmUi();
+syncDetailsUi();
+syncTitleLogoUi();
+syncPosterStyleUi();
 renderPresets();
 renderStarPick();
 setFormat('story3');
