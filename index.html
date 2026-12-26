@@ -208,10 +208,10 @@
   #layoutFx, #detailsWrap { display: flex; flex-direction: column; gap: 6px; }
   #detailsOpts { display: flex; flex-direction: column; gap: 8px; }
   #detailsOpts[hidden] { display: none; }
-  #layoutFx input[type=range], #detailsOpts input[type=range], #bgPos input[type=range], #titleLogoWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
-  #backdropRow[hidden], #bgPos[hidden], #titleLogoWrap[hidden] { display: none; }
-  #backdropRow, #bgPos, #titleLogoWrap { display: flex; flex-direction: column; gap: 8px; }
-  #posReset { width: 100%; }
+  #layoutFx input[type=range], #detailsOpts input[type=range], #bgPos input[type=range], #posterPos input[type=range], #titleLogoWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #backdropRow[hidden], #bgPos[hidden], #posterPos[hidden], #titleLogoWrap[hidden] { display: none; }
+  #backdropRow, #bgPos, #posterPos, #titleLogoWrap { display: flex; flex-direction: column; gap: 8px; }
+  #posReset, #posReset2 { width: 100%; }
   #reviewText { min-height: 64px; }
   .poster-item.is-logo .pi-thumb img { aspect-ratio: 16 / 9; object-fit: contain; background: #0c1116; }
   .poster-item.is-logo .pi-actions { grid-template-columns: 1fr; }
@@ -360,46 +360,55 @@
   @media (max-width: 820px) {
     body { flex-direction: column; }
     main {
-      order: 1; flex: 1 1 auto; min-height: 0; gap: 8px;
-      padding: calc(8px + var(--safe-area-inset-top, 0px)) calc(10px + var(--safe-area-inset-right, 0px)) 10px calc(10px + var(--safe-area-inset-left, 0px));
+      order: 1; flex: 1 1 auto; min-height: 0; gap: 6px;
+      padding: calc(6px + var(--safe-area-inset-top, 0px)) calc(8px + var(--safe-area-inset-right, 0px)) 6px calc(8px + var(--safe-area-inset-left, 0px));
     }
     aside {
-      order: 2; width: 100%; height: 44vh; flex: none;
+      order: 2; width: 100%; height: 40vh; flex: none;
       border-right: none; border-top: 1px solid var(--line);
     }
     .brand { display: none; }
     #tabs {
-      display: flex; flex: none; gap: 4px; margin: 10px 12px 0;
-      padding: 4px; border-radius: 12px; background: #08090B; border: 1px solid var(--line);
+      display: flex; flex: none; gap: 3px; margin: 6px 12px 0;
+      padding: 3px; border-radius: 11px; background: #08090B; border: 1px solid var(--line);
     }
     #tabs button {
-      flex: 1; padding: 8px 0; border: none; border-radius: 9px; background: none;
-      font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: center;
+      flex: 1; padding: 6px 0; border: none; border-radius: 8px; background: none;
+      font-size: 12px; font-weight: 600; color: var(--muted); text-align: center;
     }
     #tabs button:hover { background: none; color: var(--text-2); border-color: transparent; }
     #tabs button.active { background: var(--surface-2); color: var(--accent); }
-    .panels { padding: 12px 12px 14px; gap: 12px; }
-    section { display: none; gap: 7px; }
+    .panels { padding: 8px 12px 10px; gap: 10px; }
+    section { display: none; gap: 6px; }
     body[data-tab="layout"] section[data-panel="layout"],
     body[data-tab="stills"] section[data-panel="stills"],
     body[data-tab="poster"] section[data-panel="poster"],
     body[data-tab="export"] section[data-panel="export"] { display: flex; }
     section > h2 { display: none; }
-    .fmts { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .fmt { padding: 10px 7px; min-height: 42px; align-items: center; justify-content: center; text-align: center; }
+    .fmts { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .fmt { padding: 8px 6px; min-height: 38px; align-items: center; justify-content: center; text-align: center; }
     .fmt-name { font-size: 11.5px; line-height: 1.25; }
     .fmt small { display: none; }
-    .fmt-group.toggle { pointer-events: auto; cursor: pointer; padding: 9px 2px 2px; margin: 2px 0 0; }
+    .fmt-group.toggle { pointer-events: auto; cursor: pointer; padding: 7px 2px 1px; margin: 1px 0 0; }
     .fmt-mark { display: inline; letter-spacing: .4px; }
     #fmtList:not(.open-more-sizes) .fmt[data-group="more-sizes"] { display: none; }
     .phone-only { display: block; }
     .export-intro, .tile-note, .cbox-note, .bd-note { display: none; }
     #titleList { position: fixed; z-index: 80; }
-    .file { padding: 11px 13px; }
-    .dock { padding: 10px calc(12px + var(--safe-area-inset-right, 0px)) calc(10px + var(--safe-area-inset-bottom, 0px)) calc(12px + var(--safe-area-inset-left, 0px)); }
-    #updateBar { margin: 8px 12px 0; }
-    .dock select { padding: 11px 8px; font-size: 14px; }
-    .dock button.primary { padding: 12px; font-size: 15px; }
+    .file { padding: 8px 11px; font-size: 12.5px; }
+    .file em { font-size: 11px; }
+    button.mini { padding: 7px 10px; font-size: 12px; }
+    .check { font-size: 12.5px; }
+    .field { font-size: 11.5px; gap: 3px; }
+    .field input[type=text], .field input[type=number], select { padding: 7px 9px; font-size: 13px; }
+    .field.sld { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 0; }
+    .field.sld input[type=range] { flex: 1 0 100%; }
+    .dock { padding: 8px calc(10px + var(--safe-area-inset-right, 0px)) calc(8px + var(--safe-area-inset-bottom, 0px)) calc(10px + var(--safe-area-inset-left, 0px)); gap: 6px; }
+    #updateBar { margin: 6px 12px 0; }
+    .dock select { width: 68px; padding: 9px 6px; font-size: 13px; }
+    .dock #shareBtn { width: 54px; }
+    .dock button.primary { padding: 9px 12px; font-size: 14px; }
+    .dock button.primary .dl-sub { display: inline; margin-left: 6px; font-size: 10px; }
     .modal { padding: 0; }
     .modal-box { width: 100%; height: 100%; max-height: none; border-radius: 0; border: none; }
     .modal-head { padding: calc(14px + var(--safe-area-inset-top, 0px)) calc(16px + var(--safe-area-inset-right, 0px)) 10px calc(16px + var(--safe-area-inset-left, 0px)); }
@@ -452,10 +461,10 @@
         </select>
       </label>
       <div id="layoutFx">
-        <label class="field">Film grain <span id="grainVal">0%</span>
+        <label class="field sld">Film grain <span id="grainVal">0%</span>
           <input type="range" id="grain" min="0" max="100" step="5" value="0" aria-label="Film grain">
         </label>
-        <label class="field">Vignette <span id="vignetteVal">0%</span>
+        <label class="field sld">Vignette <span id="vignetteVal">0%</span>
           <input type="range" id="vignette" min="0" max="100" step="5" value="0" aria-label="Vignette">
         </label>
       </div>
@@ -481,13 +490,13 @@
         <p class="note-line bd-note">Backdrop fills the whole frame behind any layout — grids, tiles and the poster card stay on top. On the Story · backdrop layout Still 1 is the background instead (the picker's Backdrop button fills it).</p>
       </div>
       <div id="bgPos" hidden>
-        <label class="field">Background left / right <span id="bgXVal">0%</span>
+        <label class="field sld">Background left / right <span id="bgXVal">0%</span>
           <input type="range" id="bgX" min="-100" max="100" step="1" value="0" aria-label="Background left or right">
         </label>
-        <label class="field">Background up / down <span id="bgYVal">0%</span>
+        <label class="field sld">Background up / down <span id="bgYVal">0%</span>
           <input type="range" id="bgY" min="-100" max="100" step="1" value="0" aria-label="Background up or down">
         </label>
-        <label class="field">Background zoom <span id="bgZoomVal">1.00×</span>
+        <label class="field sld">Background zoom <span id="bgZoomVal">1.00×</span>
           <input type="range" id="bgZoom" min="1" max="4" step="0.05" value="1" aria-label="Background zoom">
         </label>
       </div>
@@ -522,7 +531,7 @@
       <label class="file"><span>Title logo image</span><input type="file" id="logoFile" accept="image/*"><em>empty</em></label>
       <div id="titleLogoWrap" hidden>
         <label class="check"><input type="checkbox" id="titleLogoOn"> Title logo instead of title text</label>
-        <label class="field">Logo left / right <span id="logoDxVal">0px</span>
+        <label class="field sld">Logo left / right <span id="logoDxVal">0px</span>
           <input type="range" id="logoDx" min="-300" max="300" step="5" value="0" aria-label="Logo left or right">
         </label>
       </div>
@@ -554,14 +563,14 @@
             <option value="cap">Caption only (title ★ on still)</option>
           </select>
         </label>
-        <label class="field">Colour match <span id="tileMatchVal">0%</span>
+        <label class="field sld">Colour match <span id="tileMatchVal">0%</span>
           <input type="range" id="tileMatch" min="0" max="100" step="5" value="0" aria-label="Colour match">
         </label>
         <div id="tileBlurOpts">
-          <label class="field">Backdrop light <span id="tileLightVal">45%</span>
+          <label class="field sld">Backdrop light <span id="tileLightVal">45%</span>
             <input type="range" id="tileLight" min="0" max="100" step="5" value="45" aria-label="Backdrop light">
           </label>
-          <label class="field">Blue behind poster <span id="tileBlueVal">0%</span>
+          <label class="field sld">Blue behind poster <span id="tileBlueVal">0%</span>
             <input type="range" id="tileBlue" min="0" max="100" step="5" value="0" aria-label="Blue behind poster">
           </label>
         </div>
@@ -572,6 +581,18 @@
         <label class="check">
           <input type="checkbox" id="capScrim"> Dark scrim behind text
         </label>
+      </div>
+      <div id="posterPos" hidden>
+        <label class="field sld">Poster left / right <span id="posterXVal">50%</span>
+          <input type="range" id="posterX" min="0" max="100" step="1" value="50" aria-label="Poster left or right">
+        </label>
+        <label class="field sld">Poster up / down <span id="posterYVal">50%</span>
+          <input type="range" id="posterY" min="0" max="100" step="1" value="50" aria-label="Poster up or down">
+        </label>
+        <label class="field sld">Poster size <span id="posterSizeVal">300px</span>
+          <input type="range" id="posterSize" min="140" max="760" step="1" value="300" aria-label="Poster size">
+        </label>
+        <button type="button" class="mini" id="posReset2" title="Put the poster, background and title logo back in their default places">Reset position</button>
       </div>
       <div id="detailsWrap">
         <label class="check"><input type="checkbox" id="detailsOn"> Film details &amp; review</label>
@@ -605,7 +626,7 @@
                 <option value="mono">Mono</option>
               </select>
             </label>
-            <label class="field">Review size <span id="reviewSizeVal">100%</span>
+            <label class="field sld">Review size <span id="reviewSizeVal">100%</span>
               <input type="range" id="reviewSize" min="70" max="140" step="5" value="100" aria-label="Review text size">
             </label>
           </div>
@@ -920,6 +941,14 @@ const els = {
   bgYVal: document.getElementById('bgYVal'),
   bgZoomVal: document.getElementById('bgZoomVal'),
   posReset: document.getElementById('posReset'),
+  posReset2: document.getElementById('posReset2'),
+  posterPos: document.getElementById('posterPos'),
+  posterX: document.getElementById('posterX'),
+  posterY: document.getElementById('posterY'),
+  posterSize: document.getElementById('posterSize'),
+  posterXVal: document.getElementById('posterXVal'),
+  posterYVal: document.getElementById('posterYVal'),
+  posterSizeVal: document.getElementById('posterSizeVal'),
   detailsOn: document.getElementById('detailsOn'),
   detailsOpts: document.getElementById('detailsOpts'),
   fdYear: document.getElementById('fdYear'),
@@ -1447,6 +1476,21 @@ function syncPosterStyleUi() {
   if (els.tileBlueVal) els.tileBlueVal.textContent = Math.round(tileBlue() * 100) + '%';
   if (els.grainVal) els.grainVal.textContent = Math.round(grainAmt() * 100) + '%';
   if (els.vignetteVal) els.vignetteVal.textContent = Math.round(vignetteAmt() * 100) + '%';
+  syncPosterPosUi();
+}
+function syncPosterPosUi() {
+  if (!els.posterPos) return;
+  const on = !!poster.img && posterStyle() !== 'tile';
+  if (els.posterPos.hidden === on) els.posterPos.hidden = !on;
+  if (!on) return;
+  const F = curFormat();
+  const px = Math.max(0, Math.min(100, Math.round(poster.cx / F.w * 100)));
+  const py = Math.max(0, Math.min(100, Math.round(poster.cy / F.h * 100)));
+  els.posterX.value = String(px); els.posterXVal.textContent = px + '%';
+  els.posterY.value = String(py); els.posterYVal.textContent = py + '%';
+  const w = Math.round(poster.w);
+  els.posterSize.value = String(Math.max(140, Math.min(760, w)));
+  els.posterSizeVal.textContent = w + 'px';
 }
 
 function rgbStr(col) { return `rgb(${col[0]},${col[1]},${col[2]})`; }
@@ -3942,6 +3986,22 @@ els.bgZoom.addEventListener('input', () => {
   render();
 });
 els.posReset.addEventListener('click', resetPositions);
+els.posReset2.addEventListener('click', resetPositions);
+els.posterX.addEventListener('input', () => {
+  poster.cx = Math.max(0, Math.min(100, Number(els.posterX.value) || 0)) / 100 * curFormat().w;
+  clampPoster();
+  render();
+});
+els.posterY.addEventListener('input', () => {
+  poster.cy = Math.max(0, Math.min(100, Number(els.posterY.value) || 0)) / 100 * curFormat().h;
+  clampPoster();
+  render();
+});
+els.posterSize.addEventListener('input', () => {
+  poster.w = Math.max(140, Math.min(760, Number(els.posterSize.value) || 300));
+  clampPoster();
+  render();
+});
 els.detailsOn.addEventListener('change', () => { details.on = els.detailsOn.checked; syncDetailsUi(); render(); });
 els.fdYear.addEventListener('input', () => { details.year = els.fdYear.value; render(); });
 els.fdDirector.addEventListener('input', () => { details.director = els.fdDirector.value; render(); });
