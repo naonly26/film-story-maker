@@ -58,7 +58,7 @@
     font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
   }
   h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .fmts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .fmts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .fmt {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
     padding: 9px 10px; border-radius: 10px; text-align: left;
@@ -228,6 +228,49 @@
     content: '▶'; position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 2px 7px; border-radius: 999px;
     background: rgba(0, 0, 0, .72); color: #fff; font-size: 9px; line-height: 1.4;
   }
+  details.grp { border-top: 1px solid var(--line); padding-top: 8px; }
+  details.grp[hidden] { display: none; }
+  details.grp > summary {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+    user-select: none; transition: color .15s;
+  }
+  details.grp > summary::-webkit-details-marker { display: none; }
+  details.grp > summary::before {
+    content: ""; order: 0; flex: none; width: 0; height: 0;
+    border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+    transform-origin: 25% 50%; transition: transform .15s;
+  }
+  details.grp[open] > summary::before { transform: rotate(90deg); }
+  details.grp > summary::after { content: ""; order: 1; flex: 1; height: 1px; background: var(--line); }
+  details.grp > summary:hover { color: var(--text-2); }
+  details.grp > summary:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 3px; border-radius: 4px; }
+  .grp-sum {
+    order: 2; flex: none; max-width: 64%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .grp-sum.on { color: var(--accent); }
+  details.grp[open] > summary .grp-sum { display: none; }
+  .grp-b { display: flex; flex-direction: column; gap: 9px; padding-top: 9px; }
+  #detailsWrap, #textWrap { border-top: 1px solid var(--line); padding-top: 8px; }
+  .check.grp-h { font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); gap: 9px; }
+  .check.grp-h input { flex: none; width: 14px; height: 14px; }
+  .check.grp-h:hover { color: var(--text-2); }
+  .field.sld { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 0; }
+  .field.sld input[type=range] { flex: 1 0 100%; }
+  #filmBar {
+    position: sticky; top: -6px; z-index: 6; display: flex; align-items: center; gap: 9px;
+    margin: -6px -18px 0; padding: 6px 18px 7px; background: var(--bg-2); border-bottom: 1px solid var(--line);
+    cursor: pointer; user-select: none;
+  }
+  #filmBar:hover { background: #14181C; }
+  #filmBar:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+  #filmThumb { flex: none; width: 22px; height: 31px; border-radius: 4px; background: #0c1116 center / cover no-repeat; border: 1px solid var(--line); }
+  #filmThumb.has { border-color: var(--line-2); }
+  #filmName { flex: 1; min-width: 0; font-family: var(--serif); font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+  #filmBar.empty #filmName { color: var(--muted); font-weight: 500; font-style: italic; }
+  #filmStars { flex: none; font-size: 12px; color: var(--accent); letter-spacing: .5px; }
   .dock {
     flex: none; display: flex; gap: 8px; padding: 12px 18px 16px;
     border-top: 1px solid var(--line); background: var(--bg-2);
@@ -443,8 +486,10 @@
     .check { font-size: 12.5px; }
     .field { font-size: 11.5px; gap: 3px; }
     .field input[type=text], .field input[type=number], select { padding: 7px 9px; font-size: 13px; }
-    .field.sld { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 0; }
-    .field.sld input[type=range] { flex: 1 0 100%; }
+    #filmBar { top: -8px; margin: -8px -12px 0; padding: 5px 12px 6px; }
+    #filmName { font-size: 14.5px; }
+    .grp-b { gap: 8px; padding-top: 8px; }
+    .grp-sum { font-size: 10.5px; }
     .dock { padding: 8px calc(10px + var(--safe-area-inset-right, 0px)) calc(8px + var(--safe-area-inset-bottom, 0px)) calc(10px + var(--safe-area-inset-left, 0px)); gap: 6px; }
     #updateBar { margin: 6px 12px 0; }
     .dock select { width: 68px; padding: 9px 6px; font-size: 13px; }
@@ -495,34 +540,39 @@
     <section data-panel="layout">
       <h2>Layout</h2>
       <div id="fmtList" class="fmts"></div>
-      <div id="safeZoneWrap" hidden>
-        <label class="check">
-          <input type="checkbox" id="safeZone"> Story safe-zone guide
-        </label>
-        <p class="note-line">Preview only: shades the top &amp; bottom bands the Instagram story UI covers.</p>
-      </div>
-      <label class="field">Backdrop
-        <select id="backdrop">
-          <option value="none">None</option>
-          <option value="silhouette">Poster silhouette</option>
-          <option value="reflect">Colour reflect (from the stills)</option>
-        </select>
-      </label>
-      <div id="layoutFx">
-        <label class="field sld">Film grain <span id="grainVal">0%</span>
-          <input type="range" id="grain" min="0" max="100" step="5" value="0" aria-label="Film grain">
-        </label>
-        <label class="field sld">Vignette <span id="vignetteVal">0%</span>
-          <input type="range" id="vignette" min="0" max="100" step="5" value="0" aria-label="Vignette">
-        </label>
-      </div>
-      <div id="presetWrap">
-        <div class="row" style="gap:6px">
-          <input type="text" id="presetName" placeholder="Save look as preset…" maxlength="24" autocomplete="off" spellcheck="false">
-          <button class="mini" id="presetSave" type="button">Save</button>
+      <details class="grp" id="grpMore">
+        <summary>More options <span class="grp-sum" id="moreSum"></span></summary>
+        <div class="grp-b">
+          <div id="safeZoneWrap" hidden>
+            <label class="check">
+              <input type="checkbox" id="safeZone"> Story safe-zone guide
+            </label>
+            <p class="note-line">Preview only: shades the top &amp; bottom bands the Instagram story UI covers.</p>
+          </div>
+          <label class="field">Backdrop
+            <select id="backdrop">
+              <option value="none">None</option>
+              <option value="silhouette">Poster silhouette</option>
+              <option value="reflect">Colour reflect (from the stills)</option>
+            </select>
+          </label>
+          <div id="layoutFx">
+            <label class="field sld">Film grain <span id="grainVal">0%</span>
+              <input type="range" id="grain" min="0" max="100" step="5" value="0" aria-label="Film grain">
+            </label>
+            <label class="field sld">Vignette <span id="vignetteVal">0%</span>
+              <input type="range" id="vignette" min="0" max="100" step="5" value="0" aria-label="Vignette">
+            </label>
+          </div>
+          <div id="presetWrap">
+            <div class="row" style="gap:6px">
+              <input type="text" id="presetName" placeholder="Save look as preset…" maxlength="24" autocomplete="off" spellcheck="false">
+              <button class="mini" id="presetSave" type="button">Save</button>
+            </div>
+            <div id="presetList" class="preset-list"></div>
+          </div>
         </div>
-        <div id="presetList" class="preset-list"></div>
-      </div>
+      </details>
     </section>
 
     <section data-panel="stills">
@@ -569,6 +619,11 @@
     </section>
 
     <section data-panel="poster">
+      <div id="filmBar" role="button" tabindex="0" aria-label="Current film — jump to the film fields" title="Jump to the film fields">
+        <span id="filmThumb" aria-hidden="true"></span>
+        <span id="filmName">No film selected</span>
+        <span id="filmStars"></span>
+      </div>
       <h2>Poster card (optional)</h2>
       <div class="field">Film title
         <div class="combo">
@@ -593,58 +648,68 @@
       <label class="file"><span>Poster image</span><input type="file" id="posterFile" accept="image/*"><em>empty</em></label>
       <button class="mini" id="morePosters" type="button">Find posters, stills &amp; clips online…</button>
       <button class="mini" id="lbOpen" type="button">Pick a film from Letterboxd…</button>
-      <label class="field">Poster style
-        <select id="posterStyle">
-          <option value="card">Card (plaque + Letterboxd)</option>
-          <option value="clean">Clean card (poster + title ★)</option>
-          <option value="caption">Slim caption (title ★, no poster)</option>
-          <option value="tile">Tile (poster fills a grid cell)</option>
-          <option value="plain">Plain poster</option>
-        </select>
-      </label>
-      <div id="tileLookWrap" hidden>
-        <label class="field">Tile look
-          <select id="tileLook">
-            <option value="blur">Poster on blurred still</option>
-            <option value="blurcap">Poster on blur + title ★</option>
-            <option value="cover">Full-bleed poster</option>
-            <option value="covercap">Full-bleed + title ★</option>
-            <option value="cap">Caption only (title ★ on still)</option>
-          </select>
-        </label>
-        <label class="field sld">Colour match <span id="tileMatchVal">0%</span>
-          <input type="range" id="tileMatch" min="0" max="100" step="5" value="0" aria-label="Colour match">
-        </label>
-        <div id="tileBlurOpts">
-          <label class="field sld">Backdrop light <span id="tileLightVal">45%</span>
-            <input type="range" id="tileLight" min="0" max="100" step="5" value="45" aria-label="Backdrop light">
+      <details class="grp" id="grpStyle" open>
+        <summary>Poster style <span class="grp-sum" id="styleSum"></span></summary>
+        <div class="grp-b">
+          <label class="field">Poster style
+            <select id="posterStyle">
+              <option value="card">Card (plaque + Letterboxd)</option>
+              <option value="clean">Clean card (poster + title ★)</option>
+              <option value="caption">Slim caption (title ★, no poster)</option>
+              <option value="tile">Tile (poster fills a grid cell)</option>
+              <option value="plain">Plain poster</option>
+            </select>
           </label>
-          <label class="field sld">Blue behind poster <span id="tileBlueVal">0%</span>
-            <input type="range" id="tileBlue" min="0" max="100" step="5" value="0" aria-label="Blue behind poster">
-          </label>
+          <div id="tileLookWrap" hidden>
+            <label class="field">Tile look
+              <select id="tileLook">
+                <option value="blur">Poster on blurred still</option>
+                <option value="blurcap">Poster on blur + title ★</option>
+                <option value="cover">Full-bleed poster</option>
+                <option value="covercap">Full-bleed + title ★</option>
+                <option value="cap">Caption only (title ★ on still)</option>
+              </select>
+            </label>
+            <label class="field sld">Colour match <span id="tileMatchVal">0%</span>
+              <input type="range" id="tileMatch" min="0" max="100" step="5" value="0" aria-label="Colour match">
+            </label>
+            <div id="tileBlurOpts">
+              <label class="field sld">Backdrop light <span id="tileLightVal">45%</span>
+                <input type="range" id="tileLight" min="0" max="100" step="5" value="45" aria-label="Backdrop light">
+              </label>
+              <label class="field sld">Blue behind poster <span id="tileBlueVal">0%</span>
+                <input type="range" id="tileBlue" min="0" max="100" step="5" value="0" aria-label="Blue behind poster">
+              </label>
+            </div>
+            <button type="button" class="mini" id="tileBest">Move poster to best colour cell</button>
+            <p class="note-line tile-note">The blur looks use the still behind the tile as their backdrop — lift Backdrop light to brighten it and add Blue behind poster to cool it down. Colour match gently blends the poster and stills' colours. Scroll or pinch the poster to zoom it inside its cell; drag the tile over another cell to move it there.</p>
+          </div>
+          <div id="capScrimWrap" hidden>
+            <label class="check">
+              <input type="checkbox" id="capScrim"> Dark scrim behind text
+            </label>
+          </div>
         </div>
-        <button type="button" class="mini" id="tileBest">Move poster to best colour cell</button>
-        <p class="note-line tile-note">The blur looks use the still behind the tile as their backdrop — lift Backdrop light to brighten it and add Blue behind poster to cool it down. Colour match gently blends the poster and stills' colours. Scroll or pinch the poster to zoom it inside its cell; drag the tile over another cell to move it there.</p>
-      </div>
-      <div id="capScrimWrap" hidden>
-        <label class="check">
-          <input type="checkbox" id="capScrim"> Dark scrim behind text
-        </label>
-      </div>
-      <div id="posterPos" hidden>
-        <label class="field sld">Poster left / right <span id="posterXVal">50%</span>
-          <input type="range" id="posterX" min="0" max="100" step="1" value="50" aria-label="Poster left or right">
-        </label>
-        <label class="field sld">Poster up / down <span id="posterYVal">50%</span>
-          <input type="range" id="posterY" min="0" max="100" step="1" value="50" aria-label="Poster up or down">
-        </label>
-        <label class="field sld">Poster size <span id="posterSizeVal">300px</span>
-          <input type="range" id="posterSize" min="140" max="760" step="1" value="300" aria-label="Poster size">
-        </label>
-        <button type="button" class="mini" id="posReset2" title="Put the poster, background, title logo and text back in their default places">Reset position</button>
-      </div>
+      </details>
+      <details class="grp" id="grpPos" hidden>
+        <summary>Position &amp; size <span class="grp-sum" id="posSum"></span></summary>
+        <div class="grp-b">
+          <div id="posterPos" hidden>
+            <label class="field sld">Poster left / right <span id="posterXVal">50%</span>
+              <input type="range" id="posterX" min="0" max="100" step="1" value="50" aria-label="Poster left or right">
+            </label>
+            <label class="field sld">Poster up / down <span id="posterYVal">50%</span>
+              <input type="range" id="posterY" min="0" max="100" step="1" value="50" aria-label="Poster up or down">
+            </label>
+            <label class="field sld">Poster size <span id="posterSizeVal">300px</span>
+              <input type="range" id="posterSize" min="140" max="760" step="1" value="300" aria-label="Poster size">
+            </label>
+            <button type="button" class="mini" id="posReset2" title="Put the poster, background, title logo and text back in their default places">Reset position</button>
+          </div>
+        </div>
+      </details>
       <div id="detailsWrap">
-        <label class="check"><input type="checkbox" id="detailsOn"> Film details &amp; review</label>
+        <label class="check grp-h"><input type="checkbox" id="detailsOn"> Film details &amp; review</label>
         <div id="detailsOpts" hidden>
           <div class="row">
             <label class="field">Year
@@ -683,7 +748,7 @@
         </div>
       </div>
       <div id="textWrap">
-        <label class="check">
+        <label class="check grp-h">
           <input type="checkbox" id="textOn"> Text on image
         </label>
         <div id="textOpts" hidden>
@@ -985,6 +1050,7 @@ const CARD_BASE_W = 300, CARD_BASE_H = 536, CARD_PAD = 10, CARD_PW = 280, CARD_P
 const CARD_TITLE_Y = 457, CARD_STARS_Y = 482, CARD_FOOT_Y = 514;
 
 let fmtKey = 'story3', slideIdx = 0;
+let presets = [];
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
 const els = {
@@ -1070,6 +1136,16 @@ const els = {
   wmOpts: document.getElementById('wmOpts'),
   wmText: document.getElementById('wmText'),
   wmCorner: document.getElementById('wmCorner'),
+  filmBar: document.getElementById('filmBar'),
+  filmThumb: document.getElementById('filmThumb'),
+  filmName: document.getElementById('filmName'),
+  filmStars: document.getElementById('filmStars'),
+  grpStyle: document.getElementById('grpStyle'),
+  styleSum: document.getElementById('styleSum'),
+  grpPos: document.getElementById('grpPos'),
+  posSum: document.getElementById('posSum'),
+  grpMore: document.getElementById('grpMore'),
+  moreSum: document.getElementById('moreSum'),
 };
 const titleList = document.getElementById('titleList');
 
@@ -1565,12 +1641,53 @@ function syncPosterStyleUi() {
   if (els.tileBlueVal) els.tileBlueVal.textContent = Math.round(tileBlue() * 100) + '%';
   if (els.grainVal) els.grainVal.textContent = Math.round(grainAmt() * 100) + '%';
   if (els.vignetteVal) els.vignetteVal.textContent = Math.round(vignetteAmt() * 100) + '%';
+  if (els.styleSum) {
+    els.styleSum.textContent = st === 'tile' ? 'Tile · ' + optLabel(els.tileLook) : optLabel(els.posterStyle);
+    els.styleSum.classList.add('on');
+  }
+  syncMoreSum();
   syncPosterPosUi();
+}
+function optLabel(sel) {
+  const o = sel && sel.selectedOptions && sel.selectedOptions[0];
+  return o ? String(o.textContent).split(' (')[0].trim() : '';
+}
+function syncMoreSum() {
+  if (!els.moreSum) return;
+  const parts = [];
+  const bd = backdropMode();
+  if (bd === 'silhouette') parts.push('Poster silhouette');
+  else if (bd === 'reflect') parts.push('Colour reflect');
+  const g = Math.round(grainAmt() * 100), v = Math.round(vignetteAmt() * 100);
+  if (g > 0) parts.push('Grain ' + g + '%');
+  if (v > 0) parts.push('Vignette ' + v + '%');
+  if (presets.length) parts.push(presets.length === 1 ? '1 preset' : presets.length + ' presets');
+  if (els.safeZone && els.safeZone.checked && isStoryFmt(curFormat())) parts.push('Safe-zone');
+  els.moreSum.textContent = parts.length ? parts.join(' · ') : 'Backdrop, grain, vignette, presets';
+  els.moreSum.classList.toggle('on', parts.length > 0);
+}
+let filmBarSrc = '';
+function syncFilmBar() {
+  if (!els.filmBar) return;
+  const t = els.title ? els.title.value.trim() : '';
+  const r = Number(els.rating ? els.rating.value : 0);
+  if (els.filmName) els.filmName.textContent = t || 'No film selected';
+  els.filmBar.classList.toggle('empty', !t && !poster.img);
+  if (els.filmStars) els.filmStars.textContent = t && r > 0 ? lbStars(r) : '';
+  const src = poster.img ? (poster.img.currentSrc || poster.img.src || '') : '';
+  if (src !== filmBarSrc) {
+    filmBarSrc = src;
+    if (els.filmThumb) {
+      els.filmThumb.style.backgroundImage = src ? 'url("' + src + '")' : '';
+      els.filmThumb.classList.toggle('has', !!src);
+    }
+  }
 }
 function syncPosterPosUi() {
   if (!els.posterPos) return;
   const on = !!poster.img && posterStyle() !== 'tile';
   if (els.posterPos.hidden === on) els.posterPos.hidden = !on;
+  if (els.grpPos && els.grpPos.hidden === on) els.grpPos.hidden = !on;
   if (!on) return;
   const F = curFormat();
   const px = Math.max(0, Math.min(100, Math.round(poster.cx / F.w * 100)));
@@ -1580,6 +1697,10 @@ function syncPosterPosUi() {
   const w = Math.round(poster.w);
   els.posterSize.value = String(Math.max(140, Math.min(760, w)));
   els.posterSizeVal.textContent = w + 'px';
+  if (els.posSum) {
+    els.posSum.textContent = w + 'px · ' + px + '% / ' + py + '%';
+    els.posSum.classList.add('on');
+  }
 }
 
 function rgbStr(col) { return `rgb(${col[0]},${col[1]},${col[2]})`; }
@@ -2944,6 +3065,7 @@ function render(guides = true, frameOnly = false) {
   syncPosterStyleUi();
   syncBgUi();
   syncTextPosUi();
+  syncFilmBar();
   if (!frameOnly) {
     syncCaption();
     scheduleSave();
@@ -4662,7 +4784,6 @@ els.wmCorner.addEventListener('change', () => { mark.corner = els.wmCorner.value
 
 /* ---------- presets ---------- */
 
-let presets = [];
 try { presets = JSON.parse(localStorage.getItem('fsm_presets') || '[]'); if (!Array.isArray(presets)) presets = []; } catch (e) { presets = []; }
 const presetList = document.getElementById('presetList');
 const presetName = document.getElementById('presetName');
@@ -4739,6 +4860,7 @@ function renderPresets() {
     chip.append(apply, del);
     presetList.append(chip);
   });
+  syncMoreSum();
 }
 document.getElementById('presetSave').addEventListener('click', () => {
   const name = presetName.value.trim() || 'Preset ' + (presets.length + 1);
@@ -5073,6 +5195,31 @@ tabsEl.addEventListener('click', e => {
   if (b) setTab(b.dataset.tabBtn);
 });
 setTab('layout');
+
+/* ---------- sidebar folds & film bar ---------- */
+
+let folds = {};
+try { folds = JSON.parse(localStorage.getItem('fsm_folds') || '{}') || {}; } catch (e) { folds = {}; }
+document.querySelectorAll('details.grp[id]').forEach(d => {
+  if (typeof folds[d.id] === 'boolean') d.open = folds[d.id];
+  d.addEventListener('toggle', () => {
+    folds[d.id] = d.open;
+    try { localStorage.setItem('fsm_folds', JSON.stringify(folds)); } catch (e) {}
+  });
+});
+function filmBarGo() {
+  const panels = document.querySelector('.panels');
+  const sec = els.filmBar && els.filmBar.closest('section');
+  if (!panels || !sec) return;
+  const y = sec.getBoundingClientRect().top - panels.getBoundingClientRect().top + panels.scrollTop - 4;
+  panels.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+}
+if (els.filmBar) {
+  els.filmBar.addEventListener('click', filmBarGo);
+  els.filmBar.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); filmBarGo(); }
+  });
+}
 
 /* ---------- Letterboxd profile picker ---------- */
 
