@@ -50,6 +50,39 @@
     }) || null;
   }
 
+  function splitNameYear(s) {
+    const raw = unescapeHtml(String(s || '')).trim();
+    const m = raw.match(/^(.*?)\s*\((\d{4})\)\s*$/);
+    return m ? { name: m[1].trim(), year: m[2] } : { name: raw, year: '' };
+  }
+
+  function kindFamily(kind) {
+    if (kind === 'Series' || kind === 'Mini-series') return 'tv';
+    if (kind === 'Film' || kind === 'TV film') return 'movie';
+    return '';
+  }
+
+  // The picker's chosen film/series is sent along as { t, y, kind, id }; keep every source inside that identity.
+  function metaFrom(p) {
+    p = typeof p === 'string' ? { t: p } : (p || {});
+    const t = String(p.t || '').trim();
+    const y = /^\d{4}$/.test(String(p.y || '').trim()) ? String(p.y).trim() : '';
+    const kind = ['Film', 'Series', 'Mini-series', 'TV film'].includes(p.kind) ? p.kind : '';
+    const id = /^tt\d+$/.test(String(p.id || '')) ? String(p.id) : '';
+    return { t, y, kind, id, strict: !!(y || kind || id) };
+  }
+
+  function fitsMeta(name, yearHint, kindFam, meta) {
+    if (!meta.strict) return true;
+    const sp = splitNameYear(name);
+    if (normTitle(sp.name) !== normTitle(meta.t)) return false;
+    const yr = sp.year || String(yearHint || '');
+    if (meta.y && yr !== meta.y) return false;
+    const mf = kindFamily(meta.kind);
+    if (mf && kindFam && mf !== kindFam) return false;
+    return true;
+  }
+
   function spread(arr, n) {
     if (arr.length <= n) return arr.slice();
     const out = [];
@@ -151,9 +184,14 @@
 
   /* ---------- image search: posters + stills ---------- */
 
-  async function imdbImages(q) {
-    const raw = await imdbRaw(q);
-    return raw.filter(r => r.img).slice(0, 6).map(r => ({
+  async function imdbImages(q, meta) {
+    const raw = await imdbRaw(meta.t || q);
+    let list = raw;
+    if (meta.strict) {
+      list = (meta.id && raw.filter(r => r.id === meta.id)) || [];
+      if (!list.length) list = raw.filter(r => fitsMeta(r.t, r.y, kindFamily(r.kind), meta));
+    }
+    return list.filter(r => r.img).slice(0, 6).map(r => ({
       url: r.img,
       label: r.t + (r.y ? ' (' + r.y + ')' : '') + ' · ' + r.kind,
       kind: 'poster',
@@ -162,8 +200,8 @@
 
   const LB_HEADERS = { 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://letterboxd.com/' };
 
-  async function letterboxdImages(q) {
-    const enc = encodeURIComponent(q);
+  async function letterboxdImages(q, meta) {
+    const enc = encodeURIComponent(meta.t || q);
     const html = await fetchText('https://letterboxd.com/s/search/films/' + enc + '/', {
       ...LB_HEADERS,
       'Referer': 'https://letterboxd.com/search/films/' + enc + '/',
@@ -173,7 +211,10 @@
     const re = /data-item-name="([^"]+)"\s+data-item-slug="([^"]+)"/g;
     let m;
     while ((m = re.exec(html)) && films.length < 2) {
-      if (/^[a-z0-9-]+$/i.test(m[2])) films.push({ name: unescapeHtml(m[1]), slug: m[2] });
+      if (!/^[a-z0-9-]+$/i.test(m[2])) continue;
+      const name = unescapeHtml(m[1]);
+      if (meta.strict && !fitsMeta(name, '', 'movie', meta)) continue;
+      films.push({ name, slug: m[2] });
     }
     const pages = await Promise.all(films.map(async f => {
       try {
@@ -207,9 +248,12 @@
     return unescapeHtml(po[0]);
   }
 
-  async function tvmazeImages(q) {
-    const data = await fetchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q));
-    const shows = (data || []).map(x => x.show).filter(Boolean);
+  async function tvmazeImages(q, meta) {
+    if (meta.strict && kindFamily(meta.kind) === 'movie') return [];
+    const data = await fetchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(meta.t || q));
+    let shows = (data || []).map(x => x.show).filter(Boolean);
+    if (meta.strict) shows = shows.filter(s => fitsMeta(s.name, s.premiered ? s.premiered.slice(0, 4) : '', 'tv', meta));
+    if (!shows.length) return [];
     const items = [];
     const add = (url, label, kind) => {
       if (!url || items.some(i => i.url === url)) return false;
@@ -239,36 +283,65 @@
     return items;
   }
 
-  async function itunesImages(q) {
-    const data = await fetchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&limit=25&country=US');
+  async function itunesImages(q, meta) {
+    if (meta.strict && kindFamily(meta.kind) === 'tv') return [];
+    const data = await fetchJson('https://itunes.apple.com/search?term=' + encodeURIComponent(meta.t || q) + '&limit=25&country=US');
     const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
     const items = [];
     const seen = new Set();
     for (const m of (data && data.results) || []) {
       if (m.kind !== 'feature-movie' || !m.artworkUrl100) continue;
-      const name = String(m.trackName || '').replace(/\s*\(\d{4}\)\s*$/, '');
-      const lname = name.toLowerCase();
-      if (!tokens.every(tk => lname.includes(tk))) continue;
+      const track = String(m.trackName || '');
+      const name = track.replace(/\s*\(\d{4}\)\s*$/, '');
+      const yr = (track.match(/\((\d{4})\)\s*$/) || [])[1] || String(m.releaseDate || '').slice(0, 4);
+      if (meta.strict) {
+        if (!fitsMeta(name, yr, 'movie', meta)) continue;
+      } else {
+        const lname = name.toLowerCase();
+        if (!tokens.every(tk => lname.includes(tk))) continue;
+      }
       const url = m.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
       if (seen.has(url)) continue;
       seen.add(url);
-      items.push({ url, label: name + ' (' + (m.releaseDate || '').slice(0, 4) + ') · iTunes', kind: 'poster' });
+      items.push({ url, label: name + ' (' + yr + ') · iTunes', kind: 'poster' });
       if (items.length >= 6) break;
     }
     return items;
   }
 
-  async function tmdbImages(q, key) {
+  async function tmdbImages(q, key, meta) {
     const base = 'https://api.themoviedb.org/3';
     const k = encodeURIComponent(key);
-    const search = await fetchJson(base + '/search/multi?api_key=' + k + '&include_adult=false&query=' + encodeURIComponent(q));
-    const results = ((search && search.results) || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv');
-    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const nameOf = r => String(r.title || r.name || '').toLowerCase();
-    const pick = results.find(r => tokens.every(t => nameOf(r).includes(t))) || results[0];
+    const fam = kindFamily(meta.kind);
+    let pick = null;
+    const take = (r, type) => (r ? { ...r, media_type: type } : null);
+    if (meta.id) {
+      const found = await fetchJson(base + '/find/' + meta.id + '?api_key=' + k + '&external_source=imdb_id');
+      const movies = ((found && found.movie_results) || []).map(r => take(r, 'movie'));
+      const tvs = ((found && found.tv_results) || []).map(r => take(r, 'tv'));
+      pick = (fam === 'tv' ? tvs : fam === 'movie' ? movies : movies.concat(tvs))[0] || null;
+    }
+    if (!pick && meta.strict) {
+      const search = await fetchJson(base + '/search/multi?api_key=' + k + '&include_adult=false&query=' + encodeURIComponent(meta.t || q));
+      const results = ((search && search.results) || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv');
+      pick = results.find(r => {
+        if (fam && r.media_type !== fam) return false;
+        const names = [r.title, r.name, r.original_title, r.original_name].filter(Boolean);
+        if (!names.some(n => normTitle(n) === normTitle(meta.t))) return false;
+        const y = String(r.release_date || r.first_air_date || '').slice(0, 4);
+        return !meta.y || y === meta.y;
+      }) || null;
+    }
+    if (!pick && !meta.strict) {
+      const search = await fetchJson(base + '/search/multi?api_key=' + k + '&include_adult=false&query=' + encodeURIComponent(q));
+      const results = ((search && search.results) || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv');
+      const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const nameOf = r => String(r.title || r.name || '').toLowerCase();
+      pick = results.find(r => tokens.every(t => nameOf(r).includes(t))) || results[0];
+    }
     if (!pick) return [];
     const type = pick.media_type === 'tv' ? 'tv' : 'movie';
-    const title = pick.title || pick.name || q;
+    const title = pick.title || pick.name || meta.t || q;
     const year = String(pick.release_date || pick.first_air_date || '').slice(0, 4);
     const orig = pick.original_language || '';
     const label = title + (year ? ' (' + year + ')' : '');
@@ -287,18 +360,22 @@
     return items;
   }
 
-  async function shotCafeImages(q) {
+  async function shotCafeImages(q, meta) {
+    if (meta.strict && kindFamily(meta.kind) === 'tv') return [];
     const search = async term => {
       const txt = await fetchText('https://shot.cafe/server.php?z=movies&q=' + encodeURIComponent(term), { 'Referer': 'https://shot.cafe/', 'Accept': 'application/json' });
       const data = JSON.parse(txt);
       return Array.isArray(data) ? data : [];
     };
-    let list = await search(q);
+    let list = await search(meta.t || q);
     if (!list.length) {
       const words = q.split(/\s+/).filter(w => w.length >= 4);
       if (words.length > 1) list = await search(words[0]);
     }
-    const hit = matchTitle(list.filter(x => x && x.pslug && /^[a-z0-9-]+$/i.test(x.pslug)), q, x => x.title);
+    const valid = list.filter(x => x && x.pslug && /^[a-z0-9-]+$/i.test(x.pslug));
+    const hit = meta.strict
+      ? valid.find(x => fitsMeta(x.title, x.year, 'movie', meta))
+      : matchTitle(valid, q, x => x.title);
     if (!hit) return [];
     const html = await fetchText('https://shot.cafe/results.php?j=1&tz=movie&movie=' + hit.pslug + '&page=1', {
       'Referer': 'https://shot.cafe/movie/' + hit.pslug, 'Accept': 'text/html,application/xhtml+xml',
@@ -313,12 +390,16 @@
 
   const fgCache = new Map();
 
-  async function filmGrabImages(q) {
-    const ck = q.toLowerCase();
+  async function filmGrabImages(q, meta) {
+    const term = meta.t || q;
+    const ck = (term + '|' + meta.y + '|' + (meta.strict ? 's' : 'l')).toLowerCase();
     if (fgCache.has(ck)) return fgCache.get(ck);
     const items = await serialize('filmgrab', 1200, async () => {
-      const posts = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts?search=' + encodeURIComponent(q) + '&per_page=8&_fields=id,title');
-      const hit = matchTitle((Array.isArray(posts) ? posts : []).filter(p => p && p.id), q, p => p.title && p.title.rendered);
+      const posts = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts?search=' + encodeURIComponent(term) + '&per_page=8&_fields=id,title');
+      const list = (Array.isArray(posts) ? posts : []).filter(p => p && p.id);
+      const hit = meta.strict
+        ? list.find(p => fitsMeta((p.title && p.title.rendered) || '', '', 'movie', meta))
+        : matchTitle(list, q, p => p.title && p.title.rendered);
       if (!hit) return [];
       await sleep(1100);
       const post = await fetchJson('https://film-grab.com/wp-json/wp/v2/posts/' + hit.id + '?_fields=content');
@@ -339,11 +420,15 @@
     return items;
   }
 
-  async function movieScreencapsImages(q) {
+  async function movieScreencapsImages(q, meta) {
+    const term = meta.t || q;
+    const urlYear = u => (String(u || '').match(/-(\d{4})\/?$/) || [])[1] || '';
     return serialize('mscreencaps', 1500, async () => {
-      const data = await fetchJson('https://movie-screencaps.com/wp-json/wp/v2/search?search=' + encodeURIComponent(q) + '&per_page=10&_fields=title,url');
+      const data = await fetchJson('https://movie-screencaps.com/wp-json/wp/v2/search?search=' + encodeURIComponent(term) + '&per_page=10&_fields=title,url');
       const list = (Array.isArray(data) ? data : []).filter(x => x && /^https:\/\/movie-screencaps\.com\/[a-z0-9-]+\/$/.test(x.url || ''));
-      const hit = matchTitle(list, q, x => x.title);
+      const hit = meta.strict
+        ? list.find(x => fitsMeta(x.title || '', urlYear(x.url), '', meta))
+        : matchTitle(list, q, x => x.title);
       if (!hit) return [];
       await sleep(1300);
       const html = await fetchText(hit.url, { 'Accept': 'text/html,application/xhtml+xml' });
@@ -359,13 +444,21 @@
     });
   }
 
-  async function fanartImages(q, key) {
-    const titles = await searchTitles(q).catch(() => []);
-    const hit = matchTitle(titles, q, t => t.t);
-    if (!hit || !/^tt\d+$/.test(hit.id || '')) return [];
-    const isTv = hit.kind !== 'Film';
-    const data = await fetchJson('https://webservice.fanart.tv/v3/' + (isTv ? 'tv' : 'movies') + '/' + hit.id + '?api_key=' + encodeURIComponent(key));
-    const label = hit.t + (hit.y ? ' (' + hit.y + ')' : '');
+  async function fanartImages(q, key, meta) {
+    const fam = kindFamily(meta.kind);
+    let id = meta.id, isTv = fam === 'tv';
+    let label = meta.t + (meta.y ? ' (' + meta.y + ')' : '');
+    if (!id || !fam) {
+      const titles = await searchTitles(meta.t || q).catch(() => []);
+      const hit = meta.strict
+        ? (id ? titles.find(t => t.id === id) : null) || titles.find(t => fitsMeta(t.t, t.y, kindFamily(t.kind), meta))
+        : matchTitle(titles, q, t => t.t);
+      if (!hit || !/^tt\d+$/.test(hit.id || '')) return [];
+      id = id || hit.id;
+      if (!fam) isTv = kindFamily(hit.kind) === 'tv';
+      label = hit.t + (hit.y ? ' (' + hit.y + ')' : '');
+    }
+    const data = await fetchJson('https://webservice.fanart.tv/v3/' + (isTv ? 'tv' : 'movies') + '/' + id + '?api_key=' + encodeURIComponent(key));
     const items = [];
     const add = (arr, kind, tag, max) => {
       const sorted = (Array.isArray(arr) ? arr : []).filter(x => x && x.url)
@@ -381,27 +474,30 @@
     add(isTv ? data.showbackground : data.moviebackground, 'still', 'backdrop', 4);
     add(isTv ? data.tvthumb : data.moviethumb, 'still', 'thumb', 2);
     add(isTv ? data.tvposter : data.movieposter, 'poster', 'poster', 4);
+    add(isTv ? data.hdtvlogo : data.hdmovielogo, 'logo', 'logo', 3);
+    add(isTv ? data.clearlogo : data.movelogo, 'logo', 'logo', 3);
     return items;
   }
 
   let progressCb = null;
 
-  async function searchImages(q, tmdbKey, fanartKey, reqId) {
-    q = String(q || '').trim();
+  async function searchImages(query, tmdbKey, fanartKey, reqId) {
+    const meta = metaFrom(query);
+    const q = meta.t;
     if (q.length < 2) return { ok: false, items: [], errors: [], error: 'Type a title to search' };
     const key = String(tmdbKey || '').trim();
     const fKey = String(fanartKey || '').trim();
     const jobs = [
-      ['IMDb', () => imdbImages(q)],
-      ['Letterboxd', () => letterboxdImages(q)],
-      ['TVMaze', () => tvmazeImages(q)],
-      ['iTunes', () => itunesImages(q)],
-      ['Shot.Cafe', () => shotCafeImages(q)],
-      ['FilmGrab', () => filmGrabImages(q)],
-      ['Movie Screencaps', () => movieScreencapsImages(q)],
+      ['IMDb', () => imdbImages(q, meta)],
+      ['Letterboxd', () => letterboxdImages(q, meta)],
+      ['TVMaze', () => tvmazeImages(q, meta)],
+      ['iTunes', () => itunesImages(q, meta)],
+      ['Shot.Cafe', () => shotCafeImages(q, meta)],
+      ['FilmGrab', () => filmGrabImages(q, meta)],
+      ['Movie Screencaps', () => movieScreencapsImages(q, meta)],
     ];
-    if (key) jobs.push(['TMDB', () => tmdbImages(q, key)]);
-    if (fKey) jobs.push(['Fanart.tv', () => fanartImages(q, fKey)]);
+    if (key) jobs.push(['TMDB', () => tmdbImages(q, key, meta)]);
+    if (fKey) jobs.push(['Fanart.tv', () => fanartImages(q, fKey, meta)]);
     const errors = [];
     const queue = [];
     const got = [];
@@ -482,11 +578,14 @@
     return (data && data.data) || {};
   }
 
-  async function imdbClipList(title, imdbId) {
-    let id = /^tt\d+$/.test(String(imdbId || '')) ? String(imdbId) : '';
+  async function imdbClipList(title, imdbId, meta) {
+    meta = meta || metaFrom(title);
+    let id = /^tt\d+$/.test(String(imdbId || meta.id || '')) ? String(imdbId || meta.id) : '';
     if (!id) {
-      const titles = await searchTitles(title).catch(() => []);
-      const hit = matchTitle(titles, title, t => t.t);
+      const titles = await searchTitles(meta.t || title).catch(() => []);
+      const hit = meta.strict
+        ? titles.find(t => fitsMeta(t.t, t.y, kindFamily(t.kind), meta))
+        : matchTitle(titles, title, t => t.t);
       id = hit && /^tt\d+$/.test(hit.id || '') ? hit.id : '';
     }
     if (!id) return [];
@@ -562,7 +661,7 @@
       const p = typeof payload === 'string' ? { q: payload } : (payload || {});
       const q = String(p.q || '').trim();
       if (q.length < 2) return { ok: false, items: [], error: 'Type a title to search' };
-      return { ok: true, items: await imdbClipList(q, p.id) };
+      return { ok: true, items: await imdbClipList(q, p.id, metaFrom({ t: q, y: p.y, kind: p.kind, id: p.id })) };
     } catch (err) {
       return { ok: false, items: [], error: (err && err.message) || String(err) };
     }

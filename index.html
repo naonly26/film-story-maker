@@ -23,6 +23,11 @@
     --accent-line: rgba(58, 214, 190, .5);
     --danger: #FF6F6F;
     --serif: Georgia, "Noto Serif", "Times New Roman", serif;
+    /* Android SystemBars (insetsHandling "css") and newer WebViews write the real values; 0px elsewhere. */
+    --safe-area-inset-top: env(safe-area-inset-top, 0px);
+    --safe-area-inset-right: env(safe-area-inset-right, 0px);
+    --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-inset-left: env(safe-area-inset-left, 0px);
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -215,7 +220,6 @@
   #posReset, #posReset2 { width: 100%; }
   #reviewText { min-height: 64px; }
   .poster-item.is-logo .pi-thumb img { aspect-ratio: 16 / 9; object-fit: contain; background: #0c1116; }
-  .poster-item.is-logo .pi-actions { grid-template-columns: 1fr; }
   #videoBtn[hidden], #videoHint[hidden] { display: none; }
   .cbox-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .cbox-grid .field { gap: 3px; }
@@ -316,9 +320,9 @@
     background: var(--bg-2); border: 1px solid var(--line); border-radius: 18px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
   }
-  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; }
-  .modal-head h3 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 19px; letter-spacing: .2px; }
-  .modal-head button { padding: 6px 13px; font-size: 12px; border-radius: 999px; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 12px; }
+  .modal-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--serif); font-weight: 600; font-size: 19px; letter-spacing: .2px; }
+  .modal-head button { flex: none; padding: 6px 13px; font-size: 12px; border-radius: 999px; }
   .modal-search { display: flex; gap: 8px; padding: 0 18px 12px; }
   .modal-search .combo { flex: 1; min-width: 0; }
   .modal-search input {
@@ -327,6 +331,9 @@
     transition: border-color .15s, box-shadow .15s;
   }
   .modal-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .modal-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 0 18px 12px; font-size: 12px; color: var(--muted); }
+  .modal-upload button { padding: 5px 11px; font-size: 12px; border-radius: 999px; color: var(--text-2); }
+  .modal-upload button:hover { border-color: var(--accent-line); background: var(--surface-2); color: var(--text); }
   .tmdb-row { padding: 0 18px 10px; }
   .linkish, .poster-head button {
     background: none; border: none; padding: 0; font-size: 12px; font-weight: 400; color: var(--muted);
@@ -499,7 +506,10 @@
     .modal { padding: 0; }
     .modal-box { width: 100%; height: 100%; max-height: none; border-radius: 0; border: none; }
     .modal-head { padding: calc(14px + var(--safe-area-inset-top, 0px)) calc(16px + var(--safe-area-inset-right, 0px)) 10px calc(16px + var(--safe-area-inset-left, 0px)); }
+    .modal-head button { min-height: 40px; padding: 9px 16px; font-size: 13px; }
     .modal-search { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 12px calc(16px + var(--safe-area-inset-left, 0px)); }
+    .modal-upload { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 10px calc(16px + var(--safe-area-inset-left, 0px)); }
+    .modal-upload button { padding: 8px 13px; font-size: 12.5px; }
     .tmdb-row { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 10px calc(16px + var(--safe-area-inset-left, 0px)); }
     .poster-view-head { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 12px calc(16px + var(--safe-area-inset-left, 0px)); }
     .poster-results { padding: 4px calc(16px + var(--safe-area-inset-right, 0px)) calc(18px + var(--safe-area-inset-bottom, 0px)) calc(16px + var(--safe-area-inset-left, 0px)); }
@@ -631,7 +641,7 @@
           <div id="titleList" class="suggest" hidden></div>
         </div>
       </div>
-      <label class="file"><span>Title logo image</span><input type="file" id="logoFile" accept="image/*"><em>empty</em></label>
+      <label class="file" title="Finds a title logo for this film online — upload from device inside"><span>Title logo image</span><input type="file" id="logoFile" accept="image/*"><em>empty</em></label>
       <div id="titleLogoWrap" hidden>
         <label class="check"><input type="checkbox" id="titleLogoOn"> Title logo instead of title text</label>
         <label class="field sld">Logo left / right <span id="logoDxVal">0px</span>
@@ -645,7 +655,7 @@
         </div>
         <input type="number" id="rating" min="0" max="5" step="0.5" value="4.5" hidden>
       </div>
-      <label class="file"><span>Poster image</span><input type="file" id="posterFile" accept="image/*"><em>empty</em></label>
+      <label class="file" title="Finds a poster for this film online — upload from device inside"><span>Poster image</span><input type="file" id="posterFile" accept="image/*"><em>empty</em></label>
       <button class="mini" id="morePosters" type="button">Find posters, stills &amp; clips online…</button>
       <button class="mini" id="lbOpen" type="button">Pick a film from Letterboxd…</button>
       <details class="grp" id="grpStyle" open>
@@ -849,6 +859,11 @@
         <div id="posterSuggest" class="suggest" hidden></div>
       </div>
       <button type="button" id="posterSearchBtn">Search</button>
+    </div>
+    <div class="modal-upload">
+      <span>From this device:</span>
+      <button type="button" id="uploadLogo">Upload logo…</button>
+      <button type="button" id="uploadPoster">Upload poster…</button>
     </div>
     <div class="tmdb-row">
       <button type="button" class="linkish" id="tmdbToggle">Add a free TMDB API key for lots more posters, stills &amp; title logos</button>
@@ -3327,12 +3342,30 @@ document.querySelectorAll('input[data-slot]').forEach(input => {
 
 els.posterFile.addEventListener('change', () => {
   const f = els.posterFile.files[0];
-  if (f) loadPoster(f);
+  if (!f) return;
+  if (!posterModal.hidden) closePosterModal();
+  loadPoster(f);
 });
 
 els.title.addEventListener('input', render);
 
 let filmIndex = -1, filmResults = [], searchTimer = null, searchSeq = 0, posterSeq = 0;
+let filmMeta = null;
+
+function normTitle(s) {
+  return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\((?:[^)]*)\)|\[[^\]]*\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function metaFromFilm(f) {
+  return {
+    t: String((f && f.t) || '').trim(),
+    y: /^\d{4}$/.test(String((f && f.y) || '')) ? String(f.y) : '',
+    kind: (f && f.kind) || '',
+    id: /^tt\d+$/.test(String((f && f.id) || '')) ? String(f.id) : '',
+    img: (f && f.img) || '',
+  };
+}
 
 async function browserSearch(q) {
   const out = [];
@@ -3427,6 +3460,7 @@ function renderSuggestions(results, note) {
 function onTitleInput() {
   render();
   const q = els.title.value.trim();
+  if (filmMeta && normTitle(q) !== normTitle(filmMeta.t)) filmMeta = null;
   filmIndex = -1;
   const seq = ++searchSeq;
   clearTimeout(searchTimer);
@@ -3452,6 +3486,7 @@ function pickFilm(i) {
   const f = filmResults[i];
   if (!f) return;
   els.title.value = f.t;
+  filmMeta = metaFromFilm(f);
   titleList.hidden = true;
   render();
   if (!f.img) return;
@@ -3514,7 +3549,7 @@ const posterHeader = document.getElementById('posterHeader');
 const posterChosenLabel = document.getElementById('posterChosen');
 let posterSearchSeq = 0;
 let posterSugg = [], posterSuggIndex = -1, posterSuggSeq = 0, posterSuggTimer = null;
-let posterMode = 'titles', posterTitles = [], posterChosen = null;
+let posterMode = 'titles', posterTitles = [], posterChosen = null, finderFocus = '';
 
 function hidePosterSuggest() {
   posterSuggest.hidden = true;
@@ -3621,9 +3656,14 @@ function updateFanartUi() {
     : 'Add a free Fanart.tv API key for HD 1080p backdrops & posters';
 }
 
-function openPosterModal() {
+function openPosterModal(focusArg) {
+  const focus = focusArg === 'logo' || focusArg === 'poster' ? focusArg : '';
+  if (!focus && !posterModal.hidden) { posterQuery.focus(); posterQuery.select(); return; }
+  finderFocus = focus;
   posterModal.hidden = false;
-  posterQuery.value = els.title.value.trim();
+  const typed = els.title.value.trim();
+  const linked = filmMeta && normTitle(filmMeta.t) === normTitle(typed) ? filmMeta : null;
+  posterQuery.value = typed.replace(/\s*\(\d{4}\)\s*$/, '').trim() || typed;
   tmdbForm.hidden = true;
   tmdbHint.hidden = true;
   tmdbKeyInput.value = getTmdbKey();
@@ -3632,13 +3672,17 @@ function openPosterModal() {
   fanartHint.hidden = true;
   fanartKeyInput.value = getFanartKey();
   updateFanartUi();
-  posterQuery.focus();
-  posterQuery.select();
   posterMode = 'titles';
   posterChosen = null;
   posterTitles = [];
   posterHeader.hidden = true;
   posterSearchSeq++;
+  if (linked) {
+    openTitle(linked);
+    return;
+  }
+  posterQuery.focus();
+  posterQuery.select();
   const q = posterQuery.value.trim();
   if (q.length >= 2) showTitleList(q);
   else posterNote('Type a film or series title, then pick one from the list.');
@@ -3649,6 +3693,7 @@ function closePosterModal() {
   posterSearchSeq++;
   posterSuggSeq++;
   posterMode = 'titles';
+  finderFocus = '';
   clearTimeout(posterSuggTimer);
   hidePosterSuggest();
 }
@@ -3662,7 +3707,6 @@ function posterNote(text) {
 }
 
 const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3'], ['3', 'Backdrop'], ['logo', 'Title logo']];
-const LOGO_TARGETS = [['logo', 'Title logo']];
 function pickTargets() {
   if (isStoryBd()) return [['poster', 'Poster'], ['3', 'Backdrop'], ['logo', 'Title logo']];
   return PICK_TARGETS;
@@ -3687,7 +3731,7 @@ function buildImageCard(it) {
   sp.append(src);
   const actions = document.createElement('div');
   actions.className = 'pi-actions';
-  for (const [target, label] of (it.kind === 'logo' ? LOGO_TARGETS : pickTargets())) {
+  for (const [target, label] of pickTargets()) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.target = target;
@@ -3900,10 +3944,23 @@ function renderPosterResults(items, errs, loading) {
     posterResults.append(bn);
   }
   if (showClips) renderClipSection('Clips & trailers', posterClips);
-  renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', its.filter(i => i.kind === 'still'));
+  const stillsSec = () => renderImageSection('Stills & backdrops', 'No stills found for this title — Shot.Cafe, FilmGrab and Movie Screencaps only cover some titles.', its.filter(i => i.kind === 'still'));
   const logos = its.filter(i => i.kind === 'logo');
-  if (logos.length) renderImageSection('Title logos (TMDB)', '', logos);
-  renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', its.filter(i => i.kind !== 'still' && i.kind !== 'logo'));
+  const logosSec = () => renderImageSection('Title logos', 'No title logos found for this title — try another title or upload your own logo from this device.', logos);
+  const postersSec = () => renderImageSection('Posters', 'No posters found — try another spelling or a shorter title.', its.filter(i => i.kind !== 'still' && i.kind !== 'logo'));
+  if (finderFocus === 'logo') {
+    logosSec();
+    postersSec();
+    stillsSec();
+  } else if (finderFocus === 'poster') {
+    postersSec();
+    if (logos.length) logosSec();
+    stillsSec();
+  } else {
+    stillsSec();
+    if (logos.length) logosSec();
+    postersSec();
+  }
 }
 
 function titleLabel(f) {
@@ -3982,6 +4039,7 @@ async function showTitleList(q) {
 function openTitle(f) {
   posterMode = 'images';
   posterChosen = f;
+  if (els.title.value.trim() && normTitle(f.t) === normTitle(els.title.value)) filmMeta = metaFromFilm(f);
   posterSuggSeq++;
   clearTimeout(posterSuggTimer);
   hidePosterSuggest();
@@ -4015,7 +4073,7 @@ async function runImageSearch(f) {
   posterClipsLoading = wantClips;
   posterNote('Searching IMDb' + (wantClips ? ' (posters, stills, trailers & clips)' : '') + ', Letterboxd, TVMaze, iTunes, Shot.Cafe, FilmGrab, Movie Screencaps' + (key ? ', TMDB' : '') + (fKey ? ' and Fanart.tv' : '') + '…');
   if (wantClips) {
-    window.filmApp.searchClips({ q: f.t, id: f.id || '', y: f.y || '' }).then(r => {
+    window.filmApp.searchClips({ q: f.t, id: f.id || '', y: f.y || '', kind: f.kind || '' }).then(r => {
       if (seq !== posterSearchSeq || posterMode !== 'images') return;
       posterClipsLoading = false;
       posterClips = r && r.ok && Array.isArray(r.items) ? r.items : [];
@@ -4028,7 +4086,7 @@ async function runImageSearch(f) {
     });
   }
   let res = null;
-  try { res = await window.filmApp.searchImages(f.t, key, fKey, seq); } catch (e) {}
+  try { res = await window.filmApp.searchImages({ t: f.t, y: f.y || '', kind: f.kind || '', id: f.id || '' }, key, fKey, seq); } catch (e) {}
   if (seq !== posterSearchSeq || posterMode !== 'images') return;
   posterLastErr = (res && res.error) || '';
   renderPosterResults((res && res.items) || [], (res && res.errors) || [], false);
@@ -4044,6 +4102,15 @@ if (window.filmApp && window.filmApp.onImagesProgress) {
 document.getElementById('morePosters').addEventListener('click', openPosterModal);
 const findStillsBtn = document.getElementById('findStills');
 if (findStillsBtn) findStillsBtn.addEventListener('click', openPosterModal);
+for (const [input, focus] of [[els.logoFile, 'logo'], [els.posterFile, 'poster']]) {
+  input.closest('.file').addEventListener('click', e => {
+    if (e.target === input) return;
+    e.preventDefault();
+    openPosterModal(focus);
+  });
+}
+document.getElementById('uploadLogo').addEventListener('click', () => { els.logoFile.value = ''; els.logoFile.click(); });
+document.getElementById('uploadPoster').addEventListener('click', () => { els.posterFile.value = ''; els.posterFile.click(); });
 document.getElementById('posterClose').addEventListener('click', closePosterModal);
 document.getElementById('posterBack').addEventListener('click', backToTitles);
 document.getElementById('posterSearchBtn').addEventListener('click', () => showTitleList(posterQuery.value));
@@ -4180,6 +4247,7 @@ els.logoDx.addEventListener('input', () => { titleLogo.dx = Number(els.logoDx.va
 els.logoFile.addEventListener('change', async () => {
   const f = els.logoFile.files && els.logoFile.files[0];
   if (!f) return;
+  if (!posterModal.hidden) closePosterModal();
   try {
     titleLogo.img = await readAsImage(f);
     titleLogo.on = true;
@@ -4970,6 +5038,7 @@ function collectSession() {
     fmt: fmtKey,
     ext: els.format.value,
     title: els.title.value,
+    filmMeta: filmMeta ? { t: filmMeta.t, y: filmMeta.y, kind: filmMeta.kind, id: filmMeta.id, img: filmMeta.img } : null,
     rating: els.rating.value,
     posterStyle: posterStyle(),
     tileLook: tileLook(),
@@ -5013,6 +5082,7 @@ async function restoreSession() {
   if (!s || s.v !== 1) return false;
   try {
     els.title.value = String(s.title || '');
+    filmMeta = s.filmMeta && s.filmMeta.t ? metaFromFilm(s.filmMeta) : null;
     els.rating.value = s.rating !== undefined ? String(s.rating) : '4.5';
     setPosterStyle(s.posterStyle || (s.cardStyle === false ? 'plain' : 'card'));
     setTileLook(s.tileLook || 'blur');
@@ -5162,6 +5232,7 @@ document.getElementById('clearAll').addEventListener('click', () => {
   els.posterFile.value = '';
   setFileLabel(els.posterFile, 'empty', false);
   els.title.value = '';
+  filmMeta = null;
   els.rating.value = '4.5';
   captionSeed = 0;
   captionTouched = false;
@@ -5597,6 +5668,7 @@ async function applyLbFilm(f) {
   closeLbModal();
   lbLastPick = f.slug;
   els.title.value = f.t;
+  filmMeta = { t: f.t, y: /^\d{4}$/.test(String(f.y || '')) ? String(f.y) : '', kind: 'Film', id: '', img: f.poster || '' };
   titleList.hidden = true;
   setRating(f.rating != null ? f.rating : 0);
   details.year = f.y || '';

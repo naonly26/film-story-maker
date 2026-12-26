@@ -1,5 +1,12 @@
 {
   "appId": "com.naonly26.filmstorymaker",
   "appName": "Film Story Maker",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
 }
