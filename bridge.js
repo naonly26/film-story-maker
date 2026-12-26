@@ -845,6 +845,24 @@
     }
   }
 
+  // Instagram's share sheet has no "Story" target, so hand the image to Instagram's ADD_TO_STORY intent directly.
+  async function shareStory(dataUrl, ext) {
+    const FS = Plugins.Filesystem;
+    const ST = Plugins.StoryShare;
+    if (!FS || !ST) return { ok: false, error: 'Story sharing unavailable' };
+    try {
+      const file = /^png$/i.test(String(ext || '')) ? 'fsm-story.png' : 'fsm-story.jpg';
+      await FS.writeFile({ path: file, data: stripDataUrl(dataUrl), directory: 'CACHE' });
+      const u = await FS.getUri({ path: file, directory: 'CACHE' });
+      const r = await ST.shareStory({ uri: u.uri });
+      return { ok: !!(r && r.ok), error: (r && r.error) || '' };
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (/ActivityNotFound|No Activity found/i.test(msg)) return { ok: false, error: 'not_installed' };
+      return { ok: false, error: msg };
+    }
+  }
+
   async function copyText(text) {
     const s = String(text == null ? '' : text);
     try {
@@ -873,6 +891,7 @@
     saveFiles,
     saveVideo,
     shareImage,
+    shareStory,
     copyText,
     checkForUpdate,
     downloadUpdate,

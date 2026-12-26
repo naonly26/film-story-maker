@@ -281,7 +281,7 @@
   }
   .dock select { width: 82px; flex: none; }
   .dock button { flex: 1; }
-  .dock #shareBtn { flex: none; width: 62px; padding-left: 4px; padding-right: 4px; }
+  .dock #shareBtn, .dock #storyBtn { flex: none; width: 62px; padding-left: 4px; padding-right: 4px; }
   .dock button.primary .dl-sub { display: block; font-size: 10px; font-weight: 600; opacity: .78; margin-top: 1px; line-height: 1.2; }
   main {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -500,7 +500,7 @@
     .dock { padding: 8px calc(10px + var(--safe-area-inset-right, 0px)) calc(8px + var(--safe-area-inset-bottom, 0px)) calc(10px + var(--safe-area-inset-left, 0px)); gap: 6px; }
     #updateBar { margin: 6px 12px 0; }
     .dock select { width: 68px; padding: 9px 6px; font-size: 13px; }
-    .dock #shareBtn { width: 54px; }
+    .dock #shareBtn, .dock #storyBtn { width: 54px; }
     .dock button.primary { padding: 9px 12px; font-size: 14px; }
     .dock button.primary .dl-sub { display: inline; margin-left: 6px; font-size: 10px; }
     .modal { padding: 0; }
@@ -839,6 +839,7 @@
       <option value="png">PNG</option>
     </select>
     <button id="shareBtn" type="button" hidden>Copy</button>
+    <button id="storyBtn" type="button" hidden>Story</button>
     <button class="primary" id="download" type="button">Download</button>
   </div>
 </aside>
@@ -1131,6 +1132,7 @@ const els = {
   slideBar: document.getElementById('slideBar'),
   download: document.getElementById('download'),
   shareBtn: document.getElementById('shareBtn'),
+  storyBtn: document.getElementById('storyBtn'),
   safeZone: document.getElementById('safeZone'),
   safeZoneWrap: document.getElementById('safeZoneWrap'),
   caption: document.getElementById('caption'),
@@ -4551,6 +4553,33 @@ async function shareCurrent() {
   }
 }
 els.shareBtn.addEventListener('click', shareCurrent);
+
+/* ---------- share straight to an Instagram Story (Android) ---------- */
+
+const storyMode = !!(window.filmApp && window.filmApp.shareStory);
+if (storyMode) {
+  els.storyBtn.hidden = false;
+  els.storyBtn.title = 'Post this slide straight into your Instagram Story';
+}
+
+async function shareStoryCurrent() {
+  if (!storyMode) return;
+  const ext = els.format.value;
+  pauseClips();
+  const keep = slideIdx;
+  render(false);
+  const dataUrl = view.toDataURL(ext === 'png' ? 'image/png' : 'image/jpeg', 0.93);
+  render();
+  try {
+    const r = await window.filmApp.shareStory(dataUrl, ext);
+    if (r && r.ok) toast('Opening Instagram Story…');
+    else if (r && r.error === 'not_installed') toast('Instagram is not installed on this phone', true);
+    else toast('Story share failed: ' + ((r && r.error) || 'unknown error'), true);
+  } catch (err) {
+    toast('Story share failed: ' + err.message, true);
+  }
+}
+els.storyBtn.addEventListener('click', shareStoryCurrent);
 
 /* ---------- 20 s video of the layout ---------- */
 
