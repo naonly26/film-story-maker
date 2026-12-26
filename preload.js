@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('filmApp', {
   onImagesProgress: (cb) => { ipcRenderer.on('images-progress', (e, p) => cb(p)); },
   searchClips: (payload) => ipcRenderer.invoke('search-clips', payload),
   fetchClip: (payload) => ipcRenderer.invoke('fetch-clip', payload),
+  lbFeed: (user) => ipcRenderer.invoke('lb-feed', user),
+  lbPoster: (slug) => ipcRenderer.invoke('lb-poster', slug),
 });

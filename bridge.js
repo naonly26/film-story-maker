@@ -191,6 +191,22 @@
     return pages.flat();
   }
 
+  // The member's public activity feed (diary / reviews / ratings); watchlist & diary pages sit behind a Cloudflare challenge.
+  async function lbFeed(user) {
+    return await fetchText('https://letterboxd.com/' + user + '/rss/', {
+      ...LB_HEADERS,
+      'Accept': 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
+      'Referer': 'https://letterboxd.com/' + user + '/',
+    }, 12000);
+  }
+
+  async function lbPoster(slug) {
+    const page = await fetchText('https://letterboxd.com/film/' + slug + '/', LB_HEADERS, 10000);
+    const po = page.match(/https:\/\/a\.ltrbxd\.com\/resized\/film-poster\/[^"'\s]+?\.jpg\?v=[a-z0-9]+/i);
+    if (!po) throw new Error('No poster found');
+    return unescapeHtml(po[0]);
+  }
+
   async function tvmazeImages(q) {
     const data = await fetchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q));
     const shows = (data || []).map(x => x.show).filter(Boolean);
@@ -770,5 +786,23 @@
     onImagesProgress: cb => { progressCb = cb; },
     searchClips,
     fetchClip,
+    lbFeed: async user => {
+      try {
+        const u = String(user || '').trim().replace(/^@+/, '');
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(u)) throw new Error('Bad username');
+        return { ok: true, xml: await lbFeed(u) };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
+    lbPoster: async slug => {
+      try {
+        const s = String(slug || '').replace(/^\/+|\/+$/g, '');
+        if (!/^[A-Za-z0-9_-]{1,120}$/.test(s)) throw new Error('Bad film');
+        return { ok: true, url: await lbPoster(s) };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
   };
 })();

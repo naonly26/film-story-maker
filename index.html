@@ -358,6 +358,47 @@
     background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; display: grid; place-items: center;
   }
   .poster-note { font-size: 13px; color: var(--muted); padding: 8px 2px; }
+  .lb-box { width: min(760px, 100%); }
+  .lb-userrow { display: flex; gap: 8px; padding: 0 18px 10px; align-items: center; }
+  .lb-userrow input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; font: inherit; font-size: 13.5px;
+    background: #101316; color: var(--text); border: 1px solid var(--line); outline: none;
+  }
+  .lb-userrow input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .lb-userrow button { flex: none; padding: 9px 13px; font-size: 12px; font-weight: 600; border-radius: 10px; }
+  .lb-bar { display: flex; align-items: center; gap: 8px; padding: 0 18px 10px; }
+  .lb-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: #08090B; border: 1px solid var(--line); }
+  .lb-tabs button { padding: 6px 12px; border: none; border-radius: 8px; background: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .lb-tabs button:hover { color: var(--text-2); border-color: transparent; background: none; }
+  .lb-tabs button.active { background: var(--surface-2); color: var(--accent); }
+  #lbRandom { margin-left: auto; padding: 8px 14px; font-size: 12px; font-weight: 600; border-radius: 999px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  #lbRandom:hover { border-color: var(--accent); color: var(--accent-ink); filter: brightness(1.06); }
+  .lb-status { padding: 0 18px 8px; font-size: 12px; color: var(--muted); }
+  .lb-status.err { color: #FFD9D6; }
+  .lb-status[hidden] { display: none; }
+  .lb-sub { font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  button.lb-card {
+    display: flex; flex-direction: column; gap: 5px; padding: 6px; text-align: left;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-weight: 400;
+    transition: border-color .15s, background .15s;
+  }
+  button.lb-card:hover { border-color: var(--accent-line); background: var(--surface-2); }
+  .lb-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; background: #050607; display: block; }
+  .lb-card.noimg img { display: none; }
+  .lb-card.noimg::before { content: ''; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; background: #0c1116; border: 1px dashed var(--line-2); box-sizing: border-box; }
+  .lb-card .lb-name { font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lb-card .lb-meta, .lb-row .lb-meta { font-style: normal; font-size: 11px; color: var(--accent); }
+  .lb-rows { display: flex; flex-direction: column; gap: 6px; }
+  button.lb-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left;
+    padding: 9px 12px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line);
+    font-weight: 600; font-size: 13px; color: var(--text); transition: border-color .15s, background .15s;
+  }
+  button.lb-row:hover { border-color: var(--accent-line); background: var(--surface-2); }
+  button.lb-row .lb-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.lb-row .lb-meta { flex: none; }
+  .lb-note { font-size: 13px; color: var(--muted); padding: 6px 2px; line-height: 1.5; }
   @media (max-width: 820px) {
     body { flex-direction: column; }
     main {
@@ -418,6 +459,12 @@
     .poster-view-head { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 12px calc(16px + var(--safe-area-inset-left, 0px)); }
     .poster-results { padding: 4px calc(16px + var(--safe-area-inset-right, 0px)) calc(18px + var(--safe-area-inset-bottom, 0px)) calc(16px + var(--safe-area-inset-left, 0px)); }
     .poster-row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+    .lb-userrow { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 8px calc(16px + var(--safe-area-inset-left, 0px)); flex-wrap: wrap; }
+    .lb-userrow input { flex: 1 1 100%; }
+    .lb-userrow button { flex: 1; }
+    .lb-bar { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 8px calc(16px + var(--safe-area-inset-left, 0px)); }
+    .lb-status { padding: 0 calc(16px + var(--safe-area-inset-right, 0px)) 6px calc(16px + var(--safe-area-inset-left, 0px)); }
+    .lb-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
     #toast { bottom: calc(16px + var(--safe-area-inset-bottom, 0px)); max-width: 86vw; }
   }
   @media (max-width: 820px) and (max-height: 560px) {
@@ -545,6 +592,7 @@
       </div>
       <label class="file"><span>Poster image</span><input type="file" id="posterFile" accept="image/*"><em>empty</em></label>
       <button class="mini" id="morePosters" type="button">Find posters, stills &amp; clips online…</button>
+      <button class="mini" id="lbOpen" type="button">Pick a film from Letterboxd…</button>
       <label class="field">Poster style
         <select id="posterStyle">
           <option value="card">Card (plaque + Letterboxd)</option>
@@ -758,6 +806,29 @@
       <span id="posterChosen"></span>
     </div>
     <div id="posterResults" class="poster-results"></div>
+  </div>
+</div>
+<div id="lbModal" class="modal" hidden>
+  <div class="modal-box lb-box">
+    <div class="modal-head">
+      <h3>Pick from your Letterboxd</h3>
+      <button type="button" id="lbClose">Close</button>
+    </div>
+    <div class="lb-userrow">
+      <input type="text" id="lbUser" placeholder="Letterboxd username" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <button type="button" id="lbLoad">Load</button>
+      <button type="button" id="lbImport">Import export…</button>
+      <input type="file" id="lbFile" accept=".zip,.csv,application/zip,text/csv" hidden>
+    </div>
+    <div class="lb-bar">
+      <div class="lb-tabs">
+        <button type="button" id="lbTabDiary" class="active">Diary</button>
+        <button type="button" id="lbTabWatch">Watchlist</button>
+      </div>
+      <button type="button" id="lbRandom">Surprise me</button>
+    </div>
+    <div id="lbStatus" class="lb-status" hidden></div>
+    <div id="lbResults" class="poster-results"></div>
   </div>
 </div>
 <div id="toast"></div>
@@ -5002,6 +5073,471 @@ tabsEl.addEventListener('click', e => {
   if (b) setTab(b.dataset.tabBtn);
 });
 setTab('layout');
+
+/* ---------- Letterboxd profile picker ---------- */
+
+const lbModal = document.getElementById('lbModal');
+const lbUserInput = document.getElementById('lbUser');
+const lbStatus = document.getElementById('lbStatus');
+const lbResults = document.getElementById('lbResults');
+const lbTabDiaryBtn = document.getElementById('lbTabDiary');
+const lbTabWatchBtn = document.getElementById('lbTabWatch');
+const lbFileInput = document.getElementById('lbFile');
+const LB_USER_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const LB_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let lbUser = '';
+let lbTab = 'diary';
+let lbRss = { user: '', items: [], at: 0 };
+let lbData = { watchlist: [], diary: [], at: 0 };
+let lbBusy = false, lbNote = '', lbNoteErr = false, lbSeq = 0, lbLastPick = '';
+try { lbUser = localStorage.getItem('fsm_lb_user') || ''; } catch (e) {}
+try {
+  const d = JSON.parse(localStorage.getItem('fsm_lb_data') || 'null');
+  if (d && typeof d === 'object') {
+    lbData = {
+      watchlist: Array.isArray(d.watchlist) ? d.watchlist : [],
+      diary: Array.isArray(d.diary) ? d.diary : [],
+      at: Number(d.at) || 0,
+    };
+  }
+} catch (e) {}
+
+function lbSetUser(u) {
+  lbUser = u;
+  try { if (u) localStorage.setItem('fsm_lb_user', u); else localStorage.removeItem('fsm_lb_user'); } catch (e) {}
+}
+function lbSaveData() {
+  try { localStorage.setItem('fsm_lb_data', JSON.stringify(lbData)); return true; } catch (e) { return false; }
+}
+function lbSetNote(msg, isErr) { lbNote = msg || ''; lbNoteErr = !!isErr; }
+function lbStars(r) {
+  if (r == null || !isFinite(r) || r <= 0) return '';
+  const full = Math.floor(r), half = r - full >= 0.5;
+  return '★'.repeat(full) + (half ? '½' : '');
+}
+function lbDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return '';
+  return Number(m[3]) + ' ' + LB_MONTHS[Number(m[2]) - 1] + ' ' + m[1];
+}
+function lbSlugOf(uri) {
+  const m = /\/film\/([^/?#]+)/.exec(String(uri || ''));
+  return m ? m[1] : '';
+}
+function lbXmlDec(s) {
+  return String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+function lbTag(block, tag) {
+  const t = tag.replace(':', '\\:');
+  const m = new RegExp('<' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + t + '>').exec(block);
+  return m ? m[1] : '';
+}
+function parseLbRss(xml) {
+  const out = [];
+  const blocks = String(xml || '').match(/<item>[\s\S]*?<\/item>/g) || [];
+  for (const b of blocks) {
+    const t = lbXmlDec(lbTag(b, 'letterboxd:filmTitle')).trim();
+    if (!t) continue;
+    const uri = lbXmlDec(lbTag(b, 'link')).trim();
+    const slug = lbSlugOf(uri);
+    if (!slug) continue;
+    const y = lbXmlDec(lbTag(b, 'letterboxd:filmYear')).trim();
+    const rr = parseFloat(lbXmlDec(lbTag(b, 'letterboxd:memberRating')));
+    const rating = isFinite(rr) ? Math.max(0, Math.min(5, rr)) : null;
+    const watched = lbXmlDec(lbTag(b, 'letterboxd:watchedDate')).trim();
+    const rewatch = /^yes$/i.test(lbXmlDec(lbTag(b, 'letterboxd:rewatch')).trim());
+    const liked = /^yes$/i.test(lbXmlDec(lbTag(b, 'letterboxd:memberLike')).trim());
+    const desc = lbXmlDec(lbTag(b, 'description'));
+    const pm = /<img[^>]+src="([^"]+)"/i.exec(desc);
+    const poster = pm ? pm[1] : '';
+    const review = desc.replace(/<img[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&#0?39;|&#x27;|&apos;/g, "'").replace(/&quot;/g, '"')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ').trim();
+    out.push({ t, y, rating, watched, rewatch, liked, poster, slug, uri, review });
+  }
+  return out;
+}
+function lbCsv(text) {
+  text = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some(x => x !== '')) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  if (cell !== '' || row.some(x => x !== '')) { row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => String(h).trim().toLowerCase());
+  return rows.map(r => {
+    const o = {};
+    head.forEach((h, i) => { o[h] = r[i] == null ? '' : r[i]; });
+    return o;
+  });
+}
+async function lbUnzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let e = u8.length - 22;
+  const minE = Math.max(0, u8.length - 65557);
+  for (; e >= minE; e--) if (dv.getUint32(e, true) === 0x06054b50) break;
+  if (e < minE) throw new Error('Not a zip file');
+  const n = dv.getUint16(e + 10, true), cdOff = dv.getUint32(e + 16, true);
+  if (cdOff === 0xffffffff) throw new Error('Zip too large');
+  const dec = new TextDecoder('utf-8');
+  const out = {};
+  let p = cdOff;
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const cs = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + el + cl;
+    const base = name.split('/').pop().toLowerCase();
+    if (!/^(watchlist|diary|ratings|watched)\.csv$/.test(base)) continue;
+    if (dv.getUint32(lo, true) !== 0x04034b50) continue;
+    const lnl = dv.getUint16(lo + 26, true), lel = dv.getUint16(lo + 28, true);
+    const start = lo + 30 + lnl + lel;
+    const data = u8.subarray(start, start + cs);
+    let text;
+    if (method === 0) text = dec.decode(data);
+    else if (method === 8) {
+      if (typeof DecompressionStream !== 'function') throw new Error('This device cannot unpack zip files — unzip it and import watchlist.csv instead');
+      const ds = new DecompressionStream('deflate-raw');
+      const ab = await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer();
+      text = dec.decode(ab);
+    } else continue;
+    out[base.slice(0, -4)] = text;
+  }
+  return out;
+}
+function lbEntryFromRow(r, ratingOverride) {
+  const uri = String(r.letterboxduri || '').trim();
+  const slug = lbSlugOf(uri);
+  const t = String(r.name || '').trim();
+  if (!t || !slug) return null;
+  const rr = parseFloat(ratingOverride != null ? ratingOverride : r.rating);
+  return {
+    t, y: String(r.year || '').trim(),
+    rating: isFinite(rr) ? Math.max(0, Math.min(5, rr)) : null,
+    watched: String(r.watcheddate || r.date || '').trim().slice(0, 10),
+    rewatch: /^yes$/i.test(String(r.rewatch || '').trim()),
+    liked: /^yes$/i.test(String(r.liked || '').trim()),
+    poster: '', slug, uri, review: '',
+  };
+}
+function lbDedupe(list) {
+  const seen = new Set();
+  const out = [];
+  for (const f of list) {
+    if (!f || seen.has(f.slug)) continue;
+    seen.add(f.slug);
+    out.push(f);
+  }
+  return out;
+}
+function lbDiary() {
+  const rss = (lbRss.user && lbRss.user === lbUser) ? lbRss.items : [];
+  const seen = new Set(rss.map(f => f.slug));
+  return { rss, extra: (lbData.diary || []).filter(f => !seen.has(f.slug)) };
+}
+async function lbImportFile(file) {
+  lbSetNote('');
+  let csvs;
+  try {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    if (u8[0] === 0x50 && u8[1] === 0x4b) {
+      csvs = await lbUnzip(buf);
+    } else {
+      const name = file.name.replace(/\.csv$/i, '').toLowerCase();
+      const kind = /watchlist/.test(name) ? 'watchlist' : /watched/.test(name) ? 'watched' : /diary/.test(name) ? 'diary' : /ratings/.test(name) ? 'ratings' : '';
+      const text = new TextDecoder('utf-8').decode(u8);
+      if (kind) csvs = { [kind]: text };
+      else {
+        const rows = lbCsv(text);
+        const hasRating = rows.length && Object.prototype.hasOwnProperty.call(rows[0], 'rating') && rows.some(r => r.rating);
+        csvs = { [hasRating ? 'diary' : 'watchlist']: text };
+      }
+    }
+  } catch (e) {
+    lbSetNote('Could not read that file: ' + ((e && e.message) || 'unknown error'), true);
+    renderLb();
+    return;
+  }
+  const rmap = {};
+  if (csvs.ratings) {
+    for (const r of lbCsv(csvs.ratings)) {
+      const sl = lbSlugOf(r.letterboxduri);
+      const v = parseFloat(r.rating);
+      if (sl && isFinite(v)) rmap[sl] = v;
+    }
+  }
+  if (csvs.watchlist) lbData.watchlist = lbDedupe(lbCsv(csvs.watchlist).map(r => { const e = lbEntryFromRow(r); if (e) { e.added = e.watched; e.watched = ''; } return e; }));
+  let diaryList = [];
+  if (csvs.diary) diaryList = diaryList.concat(lbCsv(csvs.diary).map(r => lbEntryFromRow(r, r.rating || rmap[lbSlugOf(r.letterboxduri)])));
+  if (csvs.watched && !csvs.diary) diaryList = diaryList.concat(lbCsv(csvs.watched).map(r => lbEntryFromRow(r, rmap[lbSlugOf(r.letterboxduri)])));
+  diaryList = lbDedupe(diaryList.filter(Boolean).sort((a, b) => String(b.watched || '').localeCompare(String(a.watched || ''))));
+  if (diaryList.length) lbData.diary = diaryList;
+  if (!lbData.watchlist.length && !lbData.diary.length) {
+    lbSetNote('No watchlist or diary films found in that file. Pick the .zip from Letterboxd → Settings → Data → Export your data.', true);
+    renderLb();
+    return;
+  }
+  lbData.at = Date.now();
+  if (!lbSaveData()) {
+    lbSetNote('Imported, but this device could not save it — storage may be full. It works until the app closes.', true);
+  } else {
+    lbSetNote('Imported ' + lbData.watchlist.length + ' watchlist films and ' + lbData.diary.length + ' diary entries — saved on this device.', false);
+    toast('Letterboxd export imported');
+  }
+  const d = lbDiary();
+  if (lbTab === 'watch' && !lbData.watchlist.length && (d.rss.length || d.extra.length)) lbTab = 'diary';
+  if (lbTab === 'diary' && !d.rss.length && !d.extra.length && lbData.watchlist.length) lbTab = 'watch';
+  renderLb();
+}
+async function loadLbFeed() {
+  const u = String(lbUserInput.value || '').trim().replace(/^@+/, '');
+  lbUserInput.value = u;
+  if (!u) {
+    lbSetUser('');
+    lbRss = { user: '', items: [], at: 0 };
+    lbSetNote('Type your Letterboxd username first.', false);
+    renderLb();
+    return;
+  }
+  if (!LB_USER_RE.test(u)) {
+    lbSetNote('Usernames only use letters, numbers, dashes and underscores.', true);
+    renderLb();
+    return;
+  }
+  lbSetUser(u);
+  if (!(window.filmApp && window.filmApp.lbFeed)) {
+    lbSetNote('Loading your Letterboxd activity works in the desktop and Android apps.', true);
+    renderLb();
+    return;
+  }
+  const seq = ++lbSeq;
+  lbBusy = true;
+  lbSetNote('');
+  renderLb();
+  try {
+    const res = await window.filmApp.lbFeed(u);
+    if (seq !== lbSeq) return;
+    if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+    lbRss = { user: u, items: parseLbRss(res.xml), at: Date.now() };
+    lbSetNote(lbRss.items.length ? '' : '@' + u + ' has no film activity in their public feed yet — tap Import export… to use your diary instead.', false);
+  } catch (e) {
+    if (seq !== lbSeq) return;
+    lbRss = { user: u, items: [], at: 0 };
+    const m = String((e && e.message) || '');
+    lbSetNote(/curl 22|HTTP 4/.test(m) ? 'Could not load @' + u + ' — check the spelling, or that the profile is public.' : 'Could not reach Letterboxd — check your internet connection.', true);
+  }
+  lbBusy = false;
+  if (seq !== lbSeq) return;
+  renderLb();
+}
+function lbCard(f) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'lb-card';
+  if (f.poster) {
+    const im = document.createElement('img');
+    im.src = f.poster;
+    im.alt = '';
+    im.loading = 'lazy';
+    im.referrerPolicy = 'no-referrer';
+    im.addEventListener('error', () => b.classList.add('noimg'));
+    b.append(im);
+  } else b.classList.add('noimg');
+  const nm = document.createElement('span');
+  nm.className = 'lb-name';
+  nm.textContent = f.t;
+  const meta = document.createElement('em');
+  meta.className = 'lb-meta';
+  meta.textContent = [f.y, lbStars(f.rating)].filter(Boolean).join(' · ');
+  b.append(nm, meta);
+  b.addEventListener('click', () => { applyLbFilm(f); });
+  return b;
+}
+function lbRow(f) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'lb-row';
+  const nm = document.createElement('span');
+  nm.className = 'lb-row-name';
+  nm.textContent = f.t + (f.y ? ' (' + f.y + ')' : '');
+  const meta = document.createElement('em');
+  meta.className = 'lb-meta';
+  meta.textContent = [lbStars(f.rating), f.watched ? lbDate(f.watched) : (f.added ? 'Added ' + lbDate(f.added) : '')].filter(Boolean).join(' · ');
+  b.append(nm, meta);
+  b.addEventListener('click', () => { applyLbFilm(f); });
+  return b;
+}
+function lbNoteEl(text) {
+  const n = document.createElement('div');
+  n.className = 'lb-note';
+  n.textContent = text;
+  return n;
+}
+function renderLb() {
+  lbTabDiaryBtn.classList.toggle('active', lbTab === 'diary');
+  lbTabWatchBtn.classList.toggle('active', lbTab === 'watch');
+  const d = lbDiary();
+  const dCount = d.rss.length + d.extra.length;
+  lbTabDiaryBtn.textContent = 'Diary' + (dCount ? ' (' + dCount + ')' : '');
+  lbTabWatchBtn.textContent = 'Watchlist' + (lbData.watchlist.length ? ' (' + lbData.watchlist.length + ')' : '');
+  lbStatus.hidden = !lbNote;
+  lbStatus.textContent = lbNote;
+  lbStatus.className = 'lb-status' + (lbNoteErr ? ' err' : '');
+  lbResults.textContent = '';
+  if (lbBusy) {
+    lbResults.append(lbNoteEl('Loading @' + lbUser + '’s Letterboxd activity…'));
+    return;
+  }
+  if (lbTab === 'diary') {
+    if (!d.rss.length && !d.extra.length) {
+      lbResults.append(lbNoteEl(lbUser
+        ? '@' + lbUser + ' has nothing public in the activity feed yet. Tap Load to try again, or tap Import export… to use your full diary.'
+        : 'Type your Letterboxd username above and tap Load to see your latest diary, ratings and reviews — or tap Import export… to use your full diary and watchlist.'));
+      return;
+    }
+    if (d.rss.length) {
+      const g = document.createElement('div');
+      g.className = 'lb-grid';
+      d.rss.forEach(f => g.append(lbCard(f)));
+      lbResults.append(g);
+    }
+    if (d.extra.length) {
+      if (d.rss.length) {
+        const h = document.createElement('div');
+        h.className = 'lb-sub';
+        h.textContent = 'Older · from your export (' + d.extra.length + ')';
+        lbResults.append(h);
+      }
+      const rows = document.createElement('div');
+      rows.className = 'lb-rows';
+      d.extra.slice(0, 200).forEach(f => rows.append(lbRow(f)));
+      lbResults.append(rows);
+    }
+    return;
+  }
+  if (!lbData.watchlist.length) {
+    lbResults.append(lbNoteEl('No watchlist yet. On Letterboxd open Settings → Data → Export your data, then tap Import export… and pick the downloaded .zip — your watchlist and full diary are saved on this device.'));
+    return;
+  }
+  const rows = document.createElement('div');
+  rows.className = 'lb-rows';
+  lbData.watchlist.forEach(f => rows.append(lbRow(f)));
+  lbResults.append(rows);
+}
+async function applyLbFilm(f) {
+  closeLbModal();
+  lbLastPick = f.slug;
+  els.title.value = f.t;
+  titleList.hidden = true;
+  setRating(f.rating != null ? f.rating : 0);
+  details.year = f.y || '';
+  details.director = '';
+  details.runtime = '';
+  details.date = f.watched ? 'Watched ' + lbDate(f.watched) : '';
+  details.liked = !!f.liked;
+  details.rewatch = !!f.rewatch;
+  review.text = f.review ? (f.review.length > 240 ? f.review.slice(0, 240).replace(/\s+\S*$/, '') + '…' : f.review) : '';
+  if (details.year || details.date || details.liked || details.rewatch || review.text) details.on = true;
+  syncDetailsUi();
+  render();
+  const seq = ++posterSeq;
+  toast('Fetching poster for ' + f.t + '…');
+  let url = f.poster || '';
+  if (!url && f.slug && window.filmApp && window.filmApp.lbPoster) {
+    try {
+      const r = await window.filmApp.lbPoster(f.slug);
+      if (r && r.ok && r.url) url = r.url;
+    } catch (e) {}
+  }
+  if (!url) {
+    try {
+      const res = await onlineSearch(f.t + (f.y ? ' ' + f.y : ''));
+      const hit = ((res && res.results) || []).find(x => x.img);
+      if (hit) url = hit.img;
+    } catch (e) {}
+  }
+  if (seq !== posterSeq) return;
+  if (!url) {
+    toast('Film set from Letterboxd — no poster found, use “Find posters, stills & clips online…”', true);
+    return;
+  }
+  try {
+    const img = await dataUrlToImage(await fetchImageData(url));
+    if (seq !== posterSeq) return;
+    poster.img = img;
+    poster.col = null;
+    setFileLabel(els.posterFile, 'Letterboxd poster', true);
+    clampPoster();
+    render();
+    toast('From Letterboxd: ' + f.t + (f.y ? ' (' + f.y + ')' : ''));
+  } catch (e) {
+    if (seq !== posterSeq) return;
+    toast("Couldn't download the poster — use “Find posters, stills & clips online…” to pick one", true);
+  }
+}
+function lbSurprise() {
+  const d = lbDiary();
+  const diaryAll = d.rss.concat(d.extra);
+  const pools = lbTab === 'watch' ? [lbData.watchlist, diaryAll] : [diaryAll, lbData.watchlist];
+  const pool = pools[0].length ? pools[0] : pools[1];
+  if (!pool.length) {
+    toast(lbUser ? 'Nothing to pick from yet — tap Load or Import export…' : 'Load your Letterboxd diary or import your export first', true);
+    return;
+  }
+  let i = Math.floor(Math.random() * pool.length);
+  if (pool.length > 1 && pool[i].slug === lbLastPick) i = (i + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+  applyLbFilm(pool[i]);
+}
+function openLbModal() {
+  lbModal.hidden = false;
+  lbUserInput.value = lbUser;
+  lbSetNote('');
+  if (lbTab === 'watch' && !lbData.watchlist.length) {
+    const d = lbDiary();
+    if (d.rss.length || d.extra.length) lbTab = 'diary';
+  }
+  renderLb();
+  if (lbUser && lbUser === lbRss.user && lbRss.items.length) return;
+  if (lbUser) loadLbFeed();
+}
+function closeLbModal() { lbModal.hidden = true; }
+
+document.getElementById('lbOpen').addEventListener('click', openLbModal);
+document.getElementById('lbClose').addEventListener('click', closeLbModal);
+document.getElementById('lbLoad').addEventListener('click', loadLbFeed);
+lbUserInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadLbFeed(); } });
+document.getElementById('lbImport').addEventListener('click', () => { lbFileInput.value = ''; lbFileInput.click(); });
+lbFileInput.addEventListener('change', () => {
+  const f = lbFileInput.files && lbFileInput.files[0];
+  if (f) lbImportFile(f);
+});
+lbTabDiaryBtn.addEventListener('click', () => { lbTab = 'diary'; renderLb(); });
+lbTabWatchBtn.addEventListener('click', () => { lbTab = 'watch'; renderLb(); });
+document.getElementById('lbRandom').addEventListener('click', lbSurprise);
+lbModal.addEventListener('mousedown', e => { if (e.target === lbModal) closeLbModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lbModal.hidden) closeLbModal(); });
 
 /* ---------- Android self-update ---------- */
 const updateBar = document.getElementById('updateBar');

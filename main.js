@@ -301,6 +301,35 @@ async function letterboxdImages(q) {
   return pages.flat();
 }
 
+// The member's public activity feed (diary / reviews / ratings); watchlist & diary pages sit behind a Cloudflare challenge.
+ipcMain.handle('lb-feed', async (event, user) => {
+  try {
+    const u = String(user || '').trim().replace(/^@+/, '');
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(u)) throw new Error('Bad username');
+    const xml = await curlText('https://letterboxd.com/' + u + '/rss/', {
+      ...LB_HEADERS,
+      'Accept': 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
+      'Referer': 'https://letterboxd.com/' + u + '/',
+    });
+    return { ok: true, xml };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('lb-poster', async (event, slug) => {
+  try {
+    const s = String(slug || '').replace(/^\/+|\/+$/g, '');
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(s)) throw new Error('Bad film');
+    const page = await curlText('https://letterboxd.com/film/' + s + '/', LB_HEADERS);
+    const po = page.match(/https:\/\/a\.ltrbxd\.com\/resized\/film-poster\/[^"'\s]+?\.jpg\?v=[a-z0-9]+/i);
+    if (!po) throw new Error('No poster found');
+    return { ok: true, url: unescapeHtml(po[0]) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 async function tvmazeImages(q) {
   const data = await fetchJson('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(q));
   const shows = (data || []).map(x => x.show).filter(Boolean);
