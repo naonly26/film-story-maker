@@ -753,22 +753,36 @@
     return '';
   }
 
+  async function latestRelease() {
+    // GitHub's unauthenticated REST API allows only 60 requests/hour per IP, and mobile carriers share
+    // IPs, so the plain web redirect (/releases/latest -> /releases/tag/vX.Y.Z) is tried first; the API is the fallback.
+    try {
+      const r = await http({ url: `https://github.com/${REPO}/releases/latest`, headers: { 'User-Agent': UA, Accept: 'text/html' }, readTimeout: 12000 });
+      const m = String((r && r.url) || '').match(/\/releases\/tag\/([^/?#]+)/);
+      if (r && r.status === 200 && m) {
+        const tag = decodeURIComponent(m[1]);
+        return { latest: tag.replace(/^v/i, ''), apkUrl: `https://github.com/${REPO}/releases/download/${tag}/FilmStoryMaker-android.apk`, size: 0 };
+      }
+    } catch (e) {}
+    const res = await http({ url: `https://api.github.com/repos/${REPO}/releases/latest`, headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' }, readTimeout: 12000 });
+    if (res.status !== 200) throw new Error('HTTP ' + res.status);
+    let j = res.data;
+    if (typeof j === 'string') j = JSON.parse(j);
+    const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name || ''));
+    return { latest: String(j.tag_name || '').replace(/^v/i, ''), apkUrl: apk ? apk.browser_download_url : '', size: apk ? apk.size : 0 };
+  }
+
   async function checkForUpdate() {
     try {
-      const res = await http({ url: `https://api.github.com/repos/${REPO}/releases/latest`, headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' }, readTimeout: 12000 });
-      if (res.status !== 200) return { ok: false, error: 'HTTP ' + res.status };
-      let j = res.data;
-      if (typeof j === 'string') j = JSON.parse(j);
-      const latest = String(j.tag_name || '').replace(/^v/i, '');
+      const rel = await latestRelease();
       const current = await getAppVersion();
-      const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name || ''));
       return {
         ok: true,
         current,
-        latest,
-        hasUpdate: !!apk && !!current && newerVersion(latest, current),
-        apkUrl: apk ? apk.browser_download_url : '',
-        size: apk ? apk.size : 0,
+        latest: rel.latest,
+        hasUpdate: !!rel.apkUrl && !!current && newerVersion(rel.latest, current),
+        apkUrl: rel.apkUrl,
+        size: rel.size,
       };
     } catch (err) {
       return { ok: false, error: err.message || String(err) };
