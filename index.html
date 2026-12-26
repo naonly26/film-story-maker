@@ -208,7 +208,8 @@
   #layoutFx, #detailsWrap { display: flex; flex-direction: column; gap: 6px; }
   #detailsOpts { display: flex; flex-direction: column; gap: 8px; }
   #detailsOpts[hidden] { display: none; }
-  #layoutFx input[type=range], #detailsOpts input[type=range], #bgPos input[type=range], #posterPos input[type=range], #titleLogoWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #layoutFx input[type=range], #detailsOpts input[type=range], #bgPos input[type=range], #posterPos input[type=range], #textPos input[type=range], #titleLogoWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #textPos { display: flex; flex-direction: column; gap: 8px; }
   #backdropRow[hidden], #bgPos[hidden], #posterPos[hidden], #titleLogoWrap[hidden] { display: none; }
   #backdropRow, #bgPos, #posterPos, #titleLogoWrap { display: flex; flex-direction: column; gap: 8px; }
   #posReset, #posReset2 { width: 100%; }
@@ -500,7 +501,7 @@
           <input type="range" id="bgZoom" min="1" max="4" step="0.05" value="1" aria-label="Background zoom">
         </label>
       </div>
-      <button type="button" class="mini" id="posReset" title="Put the poster, background and title logo back in their default places">Reset position</button>
+      <button type="button" class="mini" id="posReset" title="Put the poster, background, title logo and text back in their default places">Reset position</button>
       <button class="mini phone-only" id="findStills" type="button">Find stills, clips &amp; posters online…</button>
       <p class="note-line" id="clipHint" hidden>Clips loop in the preview. Tap a clip on the preview to pause or play it, or drag its slider to pick the exact frame — exports use the frame on screen.</p>
       <div id="customBoxes" hidden>
@@ -592,7 +593,7 @@
         <label class="field sld">Poster size <span id="posterSizeVal">300px</span>
           <input type="range" id="posterSize" min="140" max="760" step="1" value="300" aria-label="Poster size">
         </label>
-        <button type="button" class="mini" id="posReset2" title="Put the poster, background and title logo back in their default places">Reset position</button>
+        <button type="button" class="mini" id="posReset2" title="Put the poster, background, title logo and text back in their default places">Reset position</button>
       </div>
       <div id="detailsWrap">
         <label class="check"><input type="checkbox" id="detailsOn"> Film details &amp; review</label>
@@ -657,7 +658,18 @@
               </select>
             </label>
           </div>
-          <p class="note-line">Drag it on the preview to move; scroll or pinch to resize.</p>
+          <div id="textPos">
+            <label class="field sld">Text left / right <span id="textXVal">50%</span>
+              <input type="range" id="textX" min="0" max="100" step="1" value="50" aria-label="Text left or right">
+            </label>
+            <label class="field sld">Text up / down <span id="textYVal">82%</span>
+              <input type="range" id="textY" min="0" max="100" step="1" value="82" aria-label="Text up or down">
+            </label>
+            <label class="field sld">Text size <span id="textScaleVal">100%</span>
+              <input type="range" id="textScale" min="55" max="220" step="1" value="100" aria-label="Text size">
+            </label>
+          </div>
+          <p class="note-line">Drag it on the preview to move, scroll or pinch to resize — or use these sliders.</p>
         </div>
       </div>
       <button class="ghost danger" id="removePoster" type="button">Remove poster</button>
@@ -977,6 +989,12 @@ const els = {
   overlayText: document.getElementById('overlayText'),
   overlayStyle: document.getElementById('overlayStyle'),
   overlaySize: document.getElementById('overlaySize'),
+  textX: document.getElementById('textX'),
+  textY: document.getElementById('textY'),
+  textScale: document.getElementById('textScale'),
+  textXVal: document.getElementById('textXVal'),
+  textYVal: document.getElementById('textYVal'),
+  textScaleVal: document.getElementById('textScaleVal'),
   wmOn: document.getElementById('wmOn'),
   wmOpts: document.getElementById('wmOpts'),
   wmText: document.getElementById('wmText'),
@@ -2854,6 +2872,7 @@ function render(guides = true, frameOnly = false) {
   syncCustomUi();
   syncPosterStyleUi();
   syncBgUi();
+  syncTextPosUi();
   if (!frameOnly) {
     syncCaption();
     scheduleSave();
@@ -3946,6 +3965,8 @@ function resetPositions() {
   if (stills[k]) placeStill(k);
   titleLogo.dx = 0;
   syncTitleLogoUi();
+  overlay.fx = 0.5; overlay.fy = 0.82; overlay.scale = 1;
+  syncTextPosUi();
   render();
   toast('Positions reset');
 }
@@ -4505,12 +4526,22 @@ starPick.addEventListener('keydown', e => {
 
 /* ---------- text overlay ---------- */
 
+function syncTextPosUi() {
+  if (!els.textX) return;
+  const fx = Math.round(Math.max(0.02, Math.min(0.98, overlay.fx)) * 100);
+  const fy = Math.round(Math.max(0.02, Math.min(0.98, overlay.fy)) * 100);
+  const sc = Math.round(Math.max(0.55, Math.min(2.2, overlay.scale)) * 100);
+  els.textX.value = String(fx); els.textXVal.textContent = fx + '%';
+  els.textY.value = String(fy); els.textYVal.textContent = fy + '%';
+  els.textScale.value = String(sc); els.textScaleVal.textContent = sc + '%';
+}
 function syncOverlayUi() {
   els.textOn.checked = overlay.on;
   els.textOpts.hidden = !overlay.on;
   els.overlayText.value = overlay.text;
   els.overlayStyle.value = overlay.style;
   els.overlaySize.value = overlay.size;
+  syncTextPosUi();
 }
 els.textOn.addEventListener('change', () => {
   overlay.on = els.textOn.checked;
@@ -4525,6 +4556,9 @@ els.textOn.addEventListener('change', () => {
 els.overlayText.addEventListener('input', () => { overlay.text = els.overlayText.value; render(); });
 els.overlayStyle.addEventListener('change', () => { overlay.style = els.overlayStyle.value; render(); });
 els.overlaySize.addEventListener('change', () => { overlay.size = els.overlaySize.value; render(); });
+els.textX.addEventListener('input', () => { overlay.fx = Math.max(0.02, Math.min(0.98, (Number(els.textX.value) || 0) / 100)); render(); });
+els.textY.addEventListener('input', () => { overlay.fy = Math.max(0.02, Math.min(0.98, (Number(els.textY.value) || 0) / 100)); render(); });
+els.textScale.addEventListener('input', () => { overlay.scale = Math.max(0.55, Math.min(2.2, (Number(els.textScale.value) || 100) / 100)); render(); });
 
 /* ---------- watermark ---------- */
 
