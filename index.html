@@ -208,7 +208,10 @@
   #layoutFx, #detailsWrap { display: flex; flex-direction: column; gap: 6px; }
   #detailsOpts { display: flex; flex-direction: column; gap: 8px; }
   #detailsOpts[hidden] { display: none; }
-  #layoutFx input[type=range], #detailsOpts input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #layoutFx input[type=range], #detailsOpts input[type=range], #bgPos input[type=range], #titleLogoWrap input[type=range] { width: 100%; height: 22px; accent-color: var(--accent); margin: 0; }
+  #backdropRow[hidden], #bgPos[hidden], #titleLogoWrap[hidden] { display: none; }
+  #backdropRow, #bgPos, #titleLogoWrap { display: flex; flex-direction: column; gap: 8px; }
+  #posReset { width: 100%; }
   #reviewText { min-height: 64px; }
   .poster-item.is-logo .pi-thumb img { aspect-ratio: 16 / 9; object-fit: contain; background: #0c1116; }
   .poster-item.is-logo .pi-actions { grid-template-columns: 1fr; }
@@ -346,7 +349,7 @@
   }
   .pi-actions button:hover { border-color: var(--accent-line); color: var(--text); }
   .pi-actions button.used { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
-  .pi-actions button[data-target="3"] { grid-column: 1 / -1; }
+  .pi-actions button[data-target="3"], .pi-actions button[data-target="logo"] { grid-column: 1 / -1; }
   .poster-item.picked { border-color: rgba(58, 214, 190, .35); }
   .poster-item.picked .pi-thumb { position: relative; }
   .poster-item.picked .pi-thumb::after {
@@ -467,14 +470,28 @@
 
     <section data-panel="stills">
       <h2>Stills</h2>
-      <label class="file"><span>Still 1 · top</span><input type="file" accept="image/*" data-slot="0"><em>empty</em></label>
+      <label class="file"><span id="still1Lbl">Still 1 · top</span><input type="file" accept="image/*" data-slot="0"><em>empty</em></label>
       <div class="clip-bar" data-clip="0" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <label class="file"><span>Still 2 · middle</span><input type="file" accept="image/*" data-slot="1"><em>empty</em></label>
       <div class="clip-bar" data-clip="1" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
       <label class="file"><span>Still 3 · bottom</span><input type="file" accept="image/*" data-slot="2"><em>empty</em></label>
       <div class="clip-bar" data-clip="2" hidden><button type="button" class="clip-play" title="Play or pause this clip">Pause</button><input type="range" class="clip-seek" min="0" max="1" step="0.05" value="0" aria-label="Clip frame"><span class="clip-time">0:00</span></div>
-      <label class="file"><span>Backdrop · behind layout</span><input type="file" accept="image/*" data-slot="3"><em>empty</em></label>
-      <p class="note-line bd-note">Backdrop fills the whole frame behind any layout — grids, tiles and the poster card stay on top. On the Story · backdrop layout it is simply Still 1 (drag to pan it there).</p>
+      <div id="backdropRow">
+        <label class="file"><span>Backdrop · behind layout</span><input type="file" accept="image/*" data-slot="3"><em>empty</em></label>
+        <p class="note-line bd-note">Backdrop fills the whole frame behind any layout — grids, tiles and the poster card stay on top. On the Story · backdrop layout Still 1 is the background instead (the picker's Backdrop button fills it).</p>
+      </div>
+      <div id="bgPos" hidden>
+        <label class="field">Background left / right <span id="bgXVal">0%</span>
+          <input type="range" id="bgX" min="-100" max="100" step="1" value="0" aria-label="Background left or right">
+        </label>
+        <label class="field">Background up / down <span id="bgYVal">0%</span>
+          <input type="range" id="bgY" min="-100" max="100" step="1" value="0" aria-label="Background up or down">
+        </label>
+        <label class="field">Background zoom <span id="bgZoomVal">1.00×</span>
+          <input type="range" id="bgZoom" min="1" max="4" step="0.05" value="1" aria-label="Background zoom">
+        </label>
+      </div>
+      <button type="button" class="mini" id="posReset" title="Put the poster, background and title logo back in their default places">Reset position</button>
       <button class="mini phone-only" id="findStills" type="button">Find stills, clips &amp; posters online…</button>
       <p class="note-line" id="clipHint" hidden>Clips loop in the preview. Tap a clip on the preview to pause or play it, or drag its slider to pick the exact frame — exports use the frame on screen.</p>
       <div id="customBoxes" hidden>
@@ -502,8 +519,12 @@
           <div id="titleList" class="suggest" hidden></div>
         </div>
       </div>
+      <label class="file"><span>Title logo image</span><input type="file" id="logoFile" accept="image/*"><em>empty</em></label>
       <div id="titleLogoWrap" hidden>
-        <label class="check"><input type="checkbox" id="titleLogoOn"> Title logo (TMDB) instead of title text</label>
+        <label class="check"><input type="checkbox" id="titleLogoOn"> Title logo instead of title text</label>
+        <label class="field">Logo left / right <span id="logoDxVal">0px</span>
+          <input type="range" id="logoDx" min="-300" max="300" step="5" value="0" aria-label="Logo left or right">
+        </label>
       </div>
       <div class="field">Rating
         <div class="star-row">
@@ -886,6 +907,19 @@ const els = {
   vignetteVal: document.getElementById('vignetteVal'),
   titleLogoWrap: document.getElementById('titleLogoWrap'),
   titleLogoOn: document.getElementById('titleLogoOn'),
+  logoFile: document.getElementById('logoFile'),
+  logoDx: document.getElementById('logoDx'),
+  logoDxVal: document.getElementById('logoDxVal'),
+  still1Lbl: document.getElementById('still1Lbl'),
+  backdropRow: document.getElementById('backdropRow'),
+  bgPos: document.getElementById('bgPos'),
+  bgX: document.getElementById('bgX'),
+  bgY: document.getElementById('bgY'),
+  bgZoom: document.getElementById('bgZoom'),
+  bgXVal: document.getElementById('bgXVal'),
+  bgYVal: document.getElementById('bgYVal'),
+  bgZoomVal: document.getElementById('bgZoomVal'),
+  posReset: document.getElementById('posReset'),
   detailsOn: document.getElementById('detailsOn'),
   detailsOpts: document.getElementById('detailsOpts'),
   fdYear: document.getElementById('fdYear'),
@@ -928,12 +962,14 @@ const overlay = { on: false, text: '', style: 'quote', size: 'md', fx: 0.5, fy: 
 const mark = { on: false, handle: '', corner: 'br' };
 const details = { on: false, year: '', director: '', runtime: '', date: '', liked: false, rewatch: false };
 const review = { text: '', font: 'serif', size: 1 };
-const titleLogo = { img: null, on: false };
+const titleLogo = { img: null, on: false, dx: 0 };
 let overlayBox = null;
 let restoring = true;
 
 function curFormat() { return FORMATS[fmtKey]; }
 function curSlide() { return curFormat().slides[slideIdx]; }
+function isStoryBd() { return fmtKey === 'storybd'; }
+function bgIdx() { return isStoryBd() ? 0 : BACKDROP_STILL; }
 
 function readAsImage(file) {
   return new Promise((resolve, reject) => {
@@ -1102,6 +1138,12 @@ function setVignette(v) {
   if (els.vignette) els.vignette.value = String(Math.round(n * 100));
 }
 function activeLogo() { return titleLogo.img && titleLogo.on ? titleLogo.img : null; }
+function logoCx(base, lw, minX, maxX) {
+  const dx = titleLogo.dx || 0;
+  if (!dx) return base;
+  const lo = minX + lw / 2 + 2, hi = maxX - lw / 2 - 2;
+  return hi >= lo ? Math.max(lo, Math.min(hi, base + dx)) : base;
+}
 function fitLogo(img, maxW, maxH) {
   const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
   const k = Math.min(maxW / iw, maxH / ih);
@@ -1790,7 +1832,7 @@ function drawCleanPoster(c) {
   const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
   const ty = y + L.ph;
   if (L.logoFit) {
-    drawFitLogo(c, activeLogo(), poster.cx, ty + 4 * s, L.maxW, L.logoFit.h, s, true);
+    drawFitLogo(c, activeLogo(), logoCx(poster.cx, L.logoFit.w, 0, F.w), ty + 4 * s, L.maxW, L.logoFit.h, s, true);
   } else if (L.txt) {
     c.save();
     c.shadowColor = 'rgba(0,0,0,.8)';
@@ -1834,7 +1876,7 @@ function drawCaptionPoster(c) {
     drawScrim(c, poster.cx - bw / 2 - padX, top - padY, bw + padX * 2, L.h + padY * 2, 13 * s);
   }
   if (L.logoFit) {
-    drawFitLogo(c, activeLogo(), poster.cx, top + 1 * s, L.maxW, L.logoFit.h, s, true);
+    drawFitLogo(c, activeLogo(), logoCx(poster.cx, L.logoFit.w, 0, F.w), top + 1 * s, L.maxW, L.logoFit.h, s, true);
   } else if (L.txt) {
     c.save();
     c.shadowColor = 'rgba(0,0,0,.8)';
@@ -1898,6 +1940,7 @@ function tileCaptionMetrics(c, sl, unit) {
 function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
   const M = tileCaptionMetrics(c, sl, unit);
   const cx = sl.x + sl.w / 2;
+  const lx = M.logoFit ? logoCx(cx, M.logoFit.w, sl.x, sl.x + sl.w) : cx;
   const rating = Math.max(0, Math.min(5, parseFloat(els.rating.value) || 0));
   if (scrim) {
     c.save();
@@ -1907,7 +1950,9 @@ function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
     const bw = Math.max(tw, starsW, M.logoFit ? M.logoFit.w : 0,
       segsWidth(c, M.segs, M.maxW, M.metaFs, 600), dateWidth(c, M.date, M.dateFs), M.rev ? M.rev.w : 0);
     const padX = unit * 0.035, padY = unit * 0.024;
-    drawScrim(c, cx - bw / 2 - padX, top + M.padT - padY, bw + padX * 2, M.h - M.padT - M.padB + padY * 2, unit * 0.03);
+    const x1 = M.logoFit ? Math.min(cx - bw / 2, lx - M.logoFit.w / 2) : cx - bw / 2;
+    const x2 = M.logoFit ? Math.max(cx + bw / 2, lx + M.logoFit.w / 2) : cx + bw / 2;
+    drawScrim(c, x1 - padX, top + M.padT - padY, (x2 - x1) + padX * 2, M.h - M.padT - M.padB + padY * 2, unit * 0.03);
     c.restore();
   }
   let y = top + M.padT;
@@ -1918,7 +1963,7 @@ function drawTileCaption(c, sl, unit, top, withShadow, scrim) {
     c.shadowOffsetY = unit * 0.008;
   }
   if (M.logoFit) {
-    drawFitLogo(c, activeLogo(), cx, y, M.maxW, M.logoFit.h, unit / 850, withShadow);
+    drawFitLogo(c, activeLogo(), lx, y, M.maxW, M.logoFit.h, unit / 850, withShadow);
     y += M.titleH + M.gap;
   } else if (M.txt) {
     c.font = `bold ${M.size}px Arial, sans-serif`;
@@ -2083,7 +2128,7 @@ function drawPoster(c) {
     const logo = activeLogo();
     const title = els.title.value.trim();
     if (logo) {
-      drawFitLogo(c, logo, x + W / 2, y + L.logoTop, pw, L.logoFit.h, s, false);
+      drawFitLogo(c, logo, logoCx(x + W / 2, L.logoFit.w, x, x + W), y + L.logoTop, pw, L.logoFit.h, s, false);
     } else if (title) {
       let size = 23 * s;
       c.font = `bold ${size}px Arial, sans-serif`;
@@ -2764,6 +2809,7 @@ function render(guides = true, frameOnly = false) {
   syncClipBars();
   syncCustomUi();
   syncPosterStyleUi();
+  syncBgUi();
   if (!frameOnly) {
     syncCaption();
     scheduleSave();
@@ -3359,8 +3405,12 @@ function posterNote(text) {
   posterResults.append(n);
 }
 
-const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3'], ['3', 'Backdrop']];
+const PICK_TARGETS = [['poster', 'Poster'], ['0', 'Still 1'], ['1', 'Still 2'], ['2', 'Still 3'], ['3', 'Backdrop'], ['logo', 'Title logo']];
 const LOGO_TARGETS = [['logo', 'Title logo']];
+function pickTargets() {
+  if (isStoryBd()) return [['poster', 'Poster'], ['3', 'Backdrop'], ['logo', 'Title logo']];
+  return PICK_TARGETS;
+}
 
 function buildImageCard(it) {
   const card = document.createElement('div');
@@ -3381,7 +3431,7 @@ function buildImageCard(it) {
   sp.append(src);
   const actions = document.createElement('div');
   actions.className = 'pi-actions';
-  for (const [target, label] of (it.kind === 'logo' ? LOGO_TARGETS : PICK_TARGETS)) {
+  for (const [target, label] of (it.kind === 'logo' ? LOGO_TARGETS : pickTargets())) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.target = target;
@@ -3437,19 +3487,22 @@ async function applyPickedImage(it, target) {
     } else if (target === 'logo') {
       titleLogo.img = await dataUrlToImage(it.data);
       titleLogo.on = true;
+      titleLogo.dx = 0;
+      setFileLabel(els.logoFile, it.source + ' logo', true);
       syncTitleLogoUi();
       render();
       toast(`Title logo set from ${it.source} — it replaces the title text on the poster card`);
     } else {
-      const k = Number(target);
+      const k = target === '3' ? bgIdx() : Number(target);
+      const isBg = target === '3' || k === BACKDROP_STILL;
       const img = await dataUrlToImage(it.data);
       releaseStill(k);
       stills[k] = { img, cx: 0, cy: 0, zoom: 1 };
       placeStill(k);
       const inp = document.querySelector(`input[data-slot="${k}"]`);
-      if (inp) setFileLabel(inp, it.source + (k === BACKDROP_STILL ? ' backdrop' : ' still'), true);
+      if (inp) setFileLabel(inp, it.source + (isBg ? ' backdrop' : ' still'), true);
       render();
-      toast(k === BACKDROP_STILL ? `Backdrop set from ${it.source} — it sits behind the whole layout` : `Still ${k + 1} set from ${it.source}`);
+      toast(isBg ? (isStoryBd() ? `Backdrop set from ${it.source} — it fills the frame behind the poster` : `Backdrop set from ${it.source} — it sits behind the whole layout`) : `Still ${k + 1} set from ${it.source}`);
     }
     return true;
   } catch (e) {
@@ -3581,8 +3634,8 @@ function renderPosterResults(items, errs, loading) {
   const tip = document.createElement('div');
   tip.className = 'poster-note';
   tip.textContent = loading
-    ? 'Click an image, then choose Poster, Still 1–3 or Backdrop — this window stays open. Still loading the slower sources…'
-    : 'Click an image, then choose Poster, Still 1–3 or Backdrop (backdrop sits full-frame behind any layout; title logos go to the Title logo on the poster card). For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
+    ? 'Click an image, then choose Poster, Still 1–3, Backdrop or Title logo — this window stays open. Still loading the slower sources…'
+    : 'Click an image, then choose Poster, Still 1–3, Backdrop or Title logo (Backdrop sits full-frame behind any layout; on Story · backdrop it fills Still 1). For a clip, click it and choose the still it plays in — this window stays open, pick as many as you like, then press Close.';
   posterResults.append(tip);
   if (badNote) {
     const bn = document.createElement('div');
@@ -3807,6 +3860,50 @@ function syncDetailsUi() {
 function syncTitleLogoUi() {
   if (els.titleLogoWrap) els.titleLogoWrap.hidden = !titleLogo.img;
   if (els.titleLogoOn) els.titleLogoOn.checked = !!(titleLogo.img && titleLogo.on);
+  if (els.logoDx) els.logoDx.value = String(titleLogo.dx || 0);
+  if (els.logoDxVal) els.logoDxVal.textContent = (titleLogo.dx || 0) + 'px';
+}
+function bgGeom() {
+  const k = bgIdx(), s = stills[k], sl = slotForStill(k);
+  if (!s || !sl) return null;
+  const c = coverSize(stillMedia(s), sl.w, sl.h);
+  const w = c.w * s.zoom, h = c.h * s.zoom;
+  return { k, s, sl, midX: sl.x + sl.w / 2, midY: sl.y + sl.h / 2, maxDx: Math.max(0, (w - sl.w) / 2), maxDy: Math.max(0, (h - sl.h) / 2) };
+}
+function syncBgUi() {
+  const bd = isStoryBd();
+  if (els.still1Lbl) els.still1Lbl.textContent = bd ? 'Still 1 · background' : 'Still 1 · top';
+  if (els.backdropRow) els.backdropRow.hidden = bd;
+  const g = bgGeom();
+  if (els.bgPos) els.bgPos.hidden = !g;
+  if (!g) return;
+  const px = g.maxDx > 0.5 ? Math.round((g.s.cx - g.midX) / g.maxDx * 100) : 0;
+  const py = g.maxDy > 0.5 ? Math.round((g.s.cy - g.midY) / g.maxDy * 100) : 0;
+  els.bgX.value = String(px); els.bgXVal.textContent = px + '%';
+  els.bgY.value = String(py); els.bgYVal.textContent = py + '%';
+  const z = Math.round(g.s.zoom * 20) / 20;
+  els.bgZoom.value = String(z); els.bgZoomVal.textContent = z.toFixed(2) + '×';
+}
+function setBgPan(axis, pct) {
+  const g = bgGeom();
+  if (!g) return;
+  const f = Math.max(-1, Math.min(1, (Number(pct) || 0) / 100));
+  if (axis === 'x') g.s.cx = g.midX + f * g.maxDx; else g.s.cy = g.midY + f * g.maxDy;
+  clampStill(g.k);
+  render();
+}
+function resetPositions() {
+  const F = curFormat();
+  poster.cx = F.posterDef.cx;
+  poster.cy = F.posterDef.cy;
+  poster.w = F.posterDef.w;
+  clampPoster();
+  const k = bgIdx();
+  if (stills[k]) placeStill(k);
+  titleLogo.dx = 0;
+  syncTitleLogoUi();
+  render();
+  toast('Positions reset');
 }
 
 els.rating.addEventListener('input', render);
@@ -3821,6 +3918,30 @@ els.backdrop.addEventListener('change', render);
 els.grain.addEventListener('input', () => { syncPosterStyleUi(); render(); });
 els.vignette.addEventListener('input', () => { syncPosterStyleUi(); render(); });
 els.titleLogoOn.addEventListener('change', () => { titleLogo.on = els.titleLogoOn.checked; render(); });
+els.logoDx.addEventListener('input', () => { titleLogo.dx = Number(els.logoDx.value) || 0; els.logoDxVal.textContent = titleLogo.dx + 'px'; render(); });
+els.logoFile.addEventListener('change', async () => {
+  const f = els.logoFile.files && els.logoFile.files[0];
+  if (!f) return;
+  try {
+    titleLogo.img = await readAsImage(f);
+    titleLogo.on = true;
+    titleLogo.dx = 0;
+    setFileLabel(els.logoFile, f.name, true);
+    syncTitleLogoUi();
+    render();
+    toast('Title logo set — it replaces the title text on the poster card');
+  } catch (e) { toast('Could not load that image', true); }
+});
+els.bgX.addEventListener('input', () => setBgPan('x', els.bgX.value));
+els.bgY.addEventListener('input', () => setBgPan('y', els.bgY.value));
+els.bgZoom.addEventListener('input', () => {
+  const g = bgGeom();
+  if (!g) return;
+  g.s.zoom = Math.max(1, Math.min(4, Number(els.bgZoom.value) || 1));
+  clampStill(g.k);
+  render();
+});
+els.posReset.addEventListener('click', resetPositions);
 els.detailsOn.addEventListener('change', () => { details.on = els.detailsOn.checked; syncDetailsUi(); render(); });
 els.fdYear.addEventListener('input', () => { details.year = els.fdYear.value; render(); });
 els.fdDirector.addEventListener('input', () => { details.director = els.fdDirector.value; render(); });
@@ -4390,6 +4511,7 @@ function currentLook() {
     details: { on: details.on, liked: details.liked, rewatch: details.rewatch },
     review: { font: review.font, size: review.size },
     logoOn: !!(titleLogo.img && titleLogo.on),
+    logoDx: titleLogo.dx || 0,
     grain: grainAmt(), vignette: vignetteAmt(),
   };
 }
@@ -4410,6 +4532,7 @@ function applyLook(p) {
   review.size = Math.max(0.7, Math.min(1.4, rs));
   syncDetailsUi();
   titleLogo.on = !!(p.logoOn && titleLogo.img);
+  titleLogo.dx = Math.max(-300, Math.min(300, Number(p.logoDx) || 0));
   syncTitleLogoUi();
   setGrain(isFinite(Number(p.grain)) ? Number(p.grain) : 0);
   setVignette(isFinite(Number(p.vignette)) ? Number(p.vignette) : 0);
@@ -4576,7 +4699,7 @@ function collectSession() {
     overlay: { on: overlay.on, text: overlay.text, style: overlay.style, size: overlay.size, fx: overlay.fx, fy: overlay.fy, scale: overlay.scale },
     details: { on: details.on, year: details.year, director: details.director, runtime: details.runtime, date: details.date, liked: details.liked, rewatch: details.rewatch },
     review: { text: review.text, font: review.font, size: review.size },
-    titleLogo: titleLogo.img ? { src: titleLogo.img.src, on: titleLogo.on } : null,
+    titleLogo: titleLogo.img ? { src: titleLogo.img.src, on: titleLogo.on, dx: titleLogo.dx || 0, label: labelOf(els.logoFile) } : null,
     grain: grainAmt(),
     vignette: vignetteAmt(),
     stills: stills.map((s, k) => {
@@ -4629,11 +4752,17 @@ async function restoreSession() {
     syncDetailsUi();
     titleLogo.img = null;
     titleLogo.on = false;
+    titleLogo.dx = 0;
     if (s.titleLogo && s.titleLogo.src) {
       try {
         titleLogo.img = await dataUrlToImage(s.titleLogo.src);
         titleLogo.on = s.titleLogo.on !== false;
-      } catch (e) { titleLogo.img = null; titleLogo.on = false; }
+        titleLogo.dx = Math.max(-300, Math.min(300, Number(s.titleLogo.dx) || 0));
+        setFileLabel(els.logoFile, s.titleLogo.label && s.titleLogo.label !== 'empty' ? s.titleLogo.label : 'restored', true);
+      } catch (e) { titleLogo.img = null; titleLogo.on = false; titleLogo.dx = 0; }
+    } else {
+      els.logoFile.value = '';
+      setFileLabel(els.logoFile, 'empty', false);
     }
     syncTitleLogoUi();
     setGrain(isFinite(Number(s.grain)) ? Number(s.grain) : 0);
@@ -4753,7 +4882,8 @@ document.getElementById('clearAll').addEventListener('click', () => {
   syncOverlayUi();
   details.on = false; details.year = ''; details.director = ''; details.runtime = ''; details.date = ''; details.liked = false; details.rewatch = false;
   review.text = ''; review.font = 'serif'; review.size = 1;
-  titleLogo.img = null; titleLogo.on = false;
+  titleLogo.img = null; titleLogo.on = false; titleLogo.dx = 0;
+  els.logoFile.value = ''; setFileLabel(els.logoFile, 'empty', false);
   setGrain(0); setVignette(0);
   syncDetailsUi(); syncTitleLogoUi(); syncPosterStyleUi();
   renderStarPick();
