@@ -6,6 +6,7 @@ const https = require('https');
 const { execFile, spawn } = require('child_process');
 
 const smokePath = process.env.FSM_SMOKE || '';
+const headless = !!process.env.FSM_HEADLESS;
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -821,7 +822,7 @@ function createWindow() {
     minHeight: 680,
     backgroundColor: '#0B0C0E',
     autoHideMenuBar: true,
-    show: !smokePath,
+    show: !smokePath && !headless,
     icon: path.join(__dirname, 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
